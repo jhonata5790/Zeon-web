@@ -5,7 +5,7 @@ window.__fakeParticipants=2;
 window.__fakeCalls=[];
 window.__fakeRoom=null;
 const sources={ScreenShare:'ScreenShare',Camera:'Camera',ScreenShareAudio:'ScreenShareAudio'};
-const screenTrack={attach(node){node.dataset.fixtureVideo='1';return node;},detach(){return [];}};
+const screenTrack={attach(node){node.dataset.fixtureVideo='1';window.__screenAttachCount=(window.__screenAttachCount||0)+1;return node;},detach(){return [];}};
 function publication(track){return track?{videoTrack:track,isMuted:false,isSubscribed:true}:null;}
 function makePerson(id,local=false){
  return {
@@ -39,7 +39,7 @@ class Room{
  async startAudio(){window.__fakeCalls.push('audio');}
  async disconnect(){window.__fakeCalls.push('disconnect');this.trigger('Disconnected');}
 }
-window.ConsivoLiveKit={
+window.ZeonDirectCall={
  Room,
  Track:{Source:sources,Kind:{Audio:'audio',Video:'video'}},
  RoomEvent:Object.fromEntries([
