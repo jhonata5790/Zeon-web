@@ -105,7 +105,7 @@ function renderWorkspace(){
 function renderText(c){$('#workspace').className='workspace text-workspace';$('#workspace').innerHTML=`<div class="text-channel-view"><div class="text-channel-heading"><div><span class="hero-label">✦ CANAL DE TEXTO</span><h2># ${escape(c.name)}</h2><p>Mensagens sincronizadas com o grupo.</p></div>${c.admin_only?'<span class="hero-badge">◆ SÓ ADMINISTRADORES</span>':''}</div><div class="text-messages" id="textMessages" role="log"></div><form class="text-composer" id="textForm"><input id="textInput" maxlength="700" autocomplete="off" placeholder="Mensagem em # ${escape(c.name)}" aria-label="Mensagem" ${c.admin_only&&!['owner','admin'].includes(S.role)?'disabled':''}/><button type="submit" ${c.admin_only&&!['owner','admin'].includes(S.role)?'disabled':''} aria-label="Enviar">➤</button></form></div>`;
  const msgs=S.messageCache?.[c.id];if(msgs)drawMessages($('#textMessages'),msgs);
 }
-let bound=[];function detach(){for(const [t,element] of bound){try{t.detach(element);}catch{}}bound=[];}
+let bound=[];function detach(keep=null){const retained=[];for(const [t,element] of bound){if(element===keep){retained.push([t,element]);continue;}try{t.detach(element);}catch{}}bound=retained;}
 function liveTrack(pub){return pub?.videoTrack||pub?.audioTrack||pub?.track||null;}
 function sourceTrack(person,source){const lib=LK(),pub=lib&&person?.getTrackPublication?.(lib.Track.Source[source]);if(!pub||pub.isMuted||('isSubscribed' in pub&&!pub.isSubscribed))return null;return liveTrack(pub);}
 function participants(){return S.room?[S.room.localParticipant,...S.room.remoteParticipants.values()]:[];}
@@ -197,10 +197,23 @@ function renderVoice(c){const root=$('#workspace');root.className='workspace voi
  const participantHtml=people.length?people.map((p,i)=>{const track=sourceTrack(p,'Camera'),label=personLabel(p),key=escape(p.identity||String(i));
  return `<article class="call-person-card" data-person="${key}" data-zm-local="${p===S.room.localParticipant?'true':'false'}">${track?`<video class="call-person-video ${p===S.room.localParticipant&&prefs.cameraMirror?'self-mirror':''}" data-camera="${key}" autoplay muted playsinline></video>`:`<div class="call-person-avatar">${escape(initials(label))}</div>`}<div class="call-person-info"><span class="call-person-name">${escape(label)}</span>${p===S.room.localParticipant?'':`<button type="button" class="person-volume-button" data-action="person-volume" data-id="${key}" title="Ajustar volume de ${escape(label)} somente para você" aria-label="Volume de ${escape(label)}">${icon('speaker')}</button>`}</div></article>`;}).join(''):
  '<div class="call-empty-card"><span>Conectando ao canal de voz…</span></div>';
- // Desanexar ANTES de substituir o DOM, para não abandonar elementos de vídeo antigos.
- detach();root.dataset.voiceSignature=signature;
- root.innerHTML=`<div class="call-layout ${share?'is-sharing':''}">${share?`<section class="call-broadcast"><video id="callSharedScreen" class="call-broadcast-video" autoplay muted playsinline></video><button class="broadcast-focus-toggle" data-action="focus" title="Maximizar transmissão" aria-label="Maximizar transmissão">${icon('expand')}</button><div class="broadcast-label">▣ ${escape(personLabel(share.person))} · Transmissão direta${share.person===S.room?.localParticipant?' <span id="screenSendStats" aria-live="off"></span>':''}</div></section>`:''}<div class="call-participants ${share?'call-participants--compact':''}">${participantHtml}</div><div class="voice-controls"><button class="voice-control" data-action="mic" aria-label="Microfone" title="Microfone" ${joined?'':'disabled'}>${icon('microphone-off')}</button><button class="voice-control" data-action="camera" aria-label="Câmera" title="Câmera" ${joined?'':'disabled'}>${icon('camera-off')}</button><button class="voice-control" data-action="share" aria-label="Transmitir tela" title="Transmitir tela" ${joined?'':'disabled'}>${icon('share')}</button></div></div>`;
- if(share)attachInto(share.track,root.querySelector('#callSharedScreen'));
+ // Preserve the actual stage (including native mobile fullscreen) if the screen track is unchanged.
+ const oldLayout=root.querySelector('.call-layout'),oldStage=oldLayout?.querySelector('.call-broadcast'),oldVideo=oldStage?.querySelector('#callSharedScreen');
+ const keep=!!(share&&oldVideo&&oldLayout.querySelector('.call-participants')&&oldLayout.querySelector('.voice-controls')&&oldStage.querySelector('.broadcast-label')&&bound.some(([t,node])=>t===share.track&&node===oldVideo));
+ const html=`<div class="call-layout ${share?'is-sharing':''}">${share?`<section class="call-broadcast"><video id="callSharedScreen" class="call-broadcast-video" autoplay muted playsinline></video><button class="broadcast-focus-toggle" data-action="focus" title="Maximizar transmissão" aria-label="Maximizar transmissão">${icon('expand')}</button><div class="broadcast-label">▣ ${escape(personLabel(share.person))} · Transmissão direta${share.person===S.room?.localParticipant?' <span id="screenSendStats" aria-live="off"></span>':''}</div></section>`:''}<div class="call-participants ${share?'call-participants--compact':''}">${participantHtml}</div><div class="voice-controls"><button class="voice-control" data-action="mic" aria-label="Microfone" title="Microfone" ${joined?'':'disabled'}>${icon('microphone-off')}</button><button class="voice-control" data-action="camera" aria-label="Câmera" title="Câmera" ${joined?'':'disabled'}>${icon('camera-off')}</button><button class="voice-control" data-action="share" aria-label="Transmitir tela" title="Transmitir tela" ${joined?'':'disabled'}>${icon('share')}</button></div></div>`;
+ // Replace only the changing participant/control regions, never move the playing video or fullscreen host.
+ if(keep){
+  const next=document.createElement('template');next.innerHTML=html;
+  const layout=next.content.querySelector('.call-layout');
+  detach(oldVideo);
+  oldLayout.querySelector('.call-participants').replaceWith(layout.querySelector('.call-participants'));
+  oldLayout.querySelector('.voice-controls').replaceWith(layout.querySelector('.voice-controls'));
+  oldStage.querySelector('.broadcast-label').replaceWith(layout.querySelector('.broadcast-label'));
+ }else{
+  detach();root.innerHTML=html;
+  if(share)attachInto(share.track,root.querySelector('#callSharedScreen'));
+ }
+ root.dataset.voiceSignature=signature;
  for(const p of people){const t=sourceTrack(p,'Camera');if(t){const node=Array.from(root.querySelectorAll('[data-camera]')).find(n=>n.dataset.camera===p.identity);if(node)attachInto(t,node);}}
  refreshVoiceChrome(people,share,focus,joined);
 }
@@ -524,7 +537,7 @@ async function debugReceiverTick(){
    stat=await track.getReceiverStats();
   }
   if(S.room!==state||stageSource()?.track!==track)return;
-  if(!stat){consivoDebugLast=null;debugPanelText('LiveKit não disponibilizou estatísticas desta trilha.\nTipo: '+(local?'envio local':'recepção remota'));return;}
+  if(!stat){consivoDebugLast=null;debugPanelText('O motor WebRTC não disponibilizou estatísticas desta trilha.\nTipo: '+(local?'envio local':'recepção remota'));return;}
   const previous=consivoDebugLast?.track===track&&consivoDebugLast?.local===local?consivoDebugLast:null;
   const ms=previous?now-previous.at:0;
   const received=debugRate(debugDelta(stat.framesReceived,previous?.stats?.framesReceived),ms);
@@ -553,7 +566,7 @@ async function debugReceiverTick(){
    'Estado: '+String(track.streamState||'ativo')
   ];
   debugPanelText(lines.join('\n'));
- }catch(err){debugPanelText('Falha ao consultar estatísticas do LiveKit.\n'+String(err?.message||err).slice(0,130));}
+ }catch(err){debugPanelText('Falha ao consultar estatísticas de mídia.\n'+String(err?.message||err).slice(0,130));}
 }
 async function initConsivoDebug(){
  let permitted=false;

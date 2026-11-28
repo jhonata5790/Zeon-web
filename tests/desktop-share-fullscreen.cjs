@@ -46,7 +46,7 @@ async function start(engine,label,{width=1280,height=800,deny=false}={}){
   };
  },{deny});
  const routes={
-  'livekit.bundle.js':stub('desktop-fullscreen-livekit.stub.js'),
+  'zeon-direct-call.js':stub('desktop-fullscreen-livekit.stub.js'),
   'web-bridge.js':stub('desktop-fullscreen-bridge.stub.js'),
   'zeon-dm.js':stub('desktop-fullscreen-dm.stub.js'),
   'profile-v080.js':'window.ConsivoProfile={displayName:()=> "Teste"};'
@@ -86,6 +86,9 @@ async function verifyDesktop(engine,label){
   assert.match(details.label,/Sair da tela cheia/);
   // The room may redraw videos while a participant joins; the root must survive.
   await page.evaluate(()=>{
+   window.__beforeScreen=document.querySelector('#callSharedScreen');
+   window.__beforeStage=document.querySelector('.call-broadcast');
+   window.__beforeAttachCount=window.__screenAttachCount;
    window.__fakeParticipants=3;
    window.__fakeRoom.setParticipants(3);
    window.__fakeRoom.trigger('ParticipantConnected');
@@ -93,6 +96,7 @@ async function verifyDesktop(engine,label){
   await page.waitForFunction(()=>document.querySelectorAll('.call-person-card').length===3);
   assert.equal(await page.evaluate(()=>document.fullscreenElement?.id),'workspace',label+' fullscreen lost after room rerender');
   assert.equal(await page.locator('.broadcast-focus-toggle').getAttribute('aria-label'),'Sair da tela cheia');
+  assert.equal(await page.evaluate(()=>window.__beforeScreen===document.querySelector('#callSharedScreen')&&window.__beforeStage===document.querySelector('.call-broadcast')&&window.__beforeAttachCount===window.__screenAttachCount),true,label+' playing video or stage recreated');
   // Exiting through the same button, and subsequently by the browser (Escape).
   await page.locator('.broadcast-focus-toggle').click();
   await page.waitForFunction(()=>!document.fullscreenElement);

@@ -7,7 +7,7 @@ window.desktop={
   if(cmd==='channels')return [{id:'v1',name:'Sala de voz',type:'voice',admin_only:false}];
   if(cmd==='memberRole')return 'owner';
   if(cmd==='messages')return [];
-  if(cmd==='livekitToken')return {token:'fake-token',url:'wss://fixture.invalid'};
+  if(cmd==='p2pSession')return {accessToken:'fixture',url:'https://fixture.supabase.co',userId:'u1'};
   if(cmd==='dmInbox')return {threads:[],profiles:[],reads:[]};
   return null;
  }
