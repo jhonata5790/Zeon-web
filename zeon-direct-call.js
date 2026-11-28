@@ -8,12 +8,27 @@ const sources=[Source.Microphone,Source.Camera,Source.ScreenShare,Source.ScreenS
 const RoomEvent=Object.freeze({ParticipantConnected:'ParticipantConnected',ParticipantDisconnected:'ParticipantDisconnected',TrackSubscribed:'TrackSubscribed',TrackUnsubscribed:'TrackUnsubscribed',TrackPublished:'TrackPublished',TrackUnpublished:'TrackUnpublished',LocalTrackPublished:'LocalTrackPublished',LocalTrackUnpublished:'LocalTrackUnpublished',TrackMuted:'TrackMuted',TrackUnmuted:'TrackUnmuted',ActiveSpeakersChanged:'ActiveSpeakersChanged',Disconnected:'Disconnected'});
 const Track={Kind:{Audio:'audio',Video:'video'},Source};
 const UUID=/^[a-f\d]{8}-[a-f\d]{4}-[1-8][a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i;
-function publication(media,source,senders){
- const attached=new Set();
+function publication(media,source,senders,receiver){
+ const attached=new Set();let pendingReceiverStats=null;
  const track={kind:media.kind,mediaStreamTrack:media,attach(el){
-  const node=el||document.createElement(media.kind==='audio'?'audio':'video');node.autoplay=true;node.playsInline=true;node.srcObject=new MediaStream([media]);attached.add(node);return node;
+  const node=el||document.createElement(media.kind==='audio'?'audio':'video');node.autoplay=true;node.playsInline=true;if(!attached.has(node)||!node.srcObject)node.srcObject=new MediaStream([media]);attached.add(node);return node;
  },detach(el){const selected=el?[el]:[...attached];for(const n of selected){if(n.srcObject)n.srcObject=null;attached.delete(n);}return selected;},
- async getSenderStats(){const output=[];for(const sender of senders?.()||[])try{(await sender.getStats()).forEach(v=>{if(v.type==='outbound-rtp'&&!v.isRemote)output.push({...v,type:v.kind||media.kind});});}catch{}return output;}};
+ async getSenderStats(){const output=[];for(const sender of senders?.()||[])try{(await sender.getStats()).forEach(v=>{if(v.type==='outbound-rtp'&&!v.isRemote)output.push({...v,type:v.kind||media.kind});});}catch{}return output;},
+ getReceiverStats(){
+  if(!receiver?.getStats)return Promise.resolve(null);
+  if(pendingReceiverStats)return pendingReceiverStats;
+  pendingReceiverStats=Promise.resolve().then(()=>receiver.getStats()).then(report=>{
+   const inbound=[];
+   report.forEach(s=>{if(s.type==='inbound-rtp'&&!s.isRemote&&(s.kind||s.mediaType)===media.kind)inbound.push(s);});
+   const matched=inbound.filter(s=>s.trackIdentifier===media.id);
+   const candidates=matched.length?matched:inbound.filter(s=>!s.trackIdentifier);
+   const stat=candidates.sort((a,b)=>(b.bytesReceived||0)-(a.bytesReceived||0))[0];
+   if(!stat)return null;
+   const codec=stat.codecId?report.get(stat.codecId):null;
+   return {...stat,mimeType:codec?.mimeType||stat.mimeType||null};
+  }).catch(()=>null).finally(()=>{pendingReceiverStats=null;});
+  return pendingReceiverStats;
+ }};
  return {source,track,videoTrack:media.kind==='video'?track:null,audioTrack:media.kind==='audio'?track:null,isMuted:false,isSubscribed:true};
 }
 class Room{
@@ -121,7 +136,7 @@ class Room{
   peer.transceivers=sources.map((source,i)=>{const t=pc.addTransceiver(kinds[i],{direction:'sendrecv'});const local=this.media.get(source);if(local)void t.sender.replaceTrack(local).catch(()=>{});return t;});
   pc.onicecandidate=e=>{if(e.candidate)this.signal({to:peer.id,type:'ice',candidate:e.candidate.toJSON?.()||e.candidate});};
   pc.ontrack=e=>{
-   const index=peer.transceivers.findIndex(t=>t===e.transceiver||t.mid===e.transceiver?.mid);if(index<0)return;
+   const index=peer.transceivers.findIndex(t=>t===e.transceiver||(t.mid!=null&&t.mid===e.transceiver?.mid));if(index<0||this.peers.get(peer.id)!==peer)return;
    const source=sources[index];peer.media.set(source,e.track);this.sync(peer);
    e.track.addEventListener?.('unmute',()=>this.sync(peer));e.track.addEventListener?.('ended',()=>{if(peer.media.get(source)===e.track){peer.media.delete(source);this.sync(peer);}});
   };
@@ -149,20 +164,23 @@ class Room{
  stateTo(peer){this.signal({to:peer.id,type:'state',sources:[...this.media.keys()]});}
  async flush(peer){for(const c of peer.pending.splice(0))try{await peer.pc.addIceCandidate(c);}catch{}}
  sync(peer){
+  if(this.peers.get(peer.id)!==peer)return;
   for(const source of sources){
    const media=peer.media.get(source)||peer.transceivers[sources.indexOf(source)]?.receiver.track;
    const old=peer.user.trackPublications.get(source);
    const active=peer.flags.has(source)&&media?.readyState==='live';
-   if(!active){if(old){peer.user.trackPublications.delete(source);this.emit(RoomEvent.TrackUnsubscribed,old.track,old,peer.user);this.emit(RoomEvent.TrackUnpublished,old,peer.user);}continue;}
+   if(!active){if(old){peer.user.trackPublications.delete(source);this.emit(RoomEvent.TrackUnsubscribed,old.track,old,peer.user);old.track.detach();this.emit(RoomEvent.TrackUnpublished,old,peer.user);}continue;}
    if(old?.track.mediaStreamTrack===media)continue;
-   if(old){peer.user.trackPublications.delete(source);this.emit(RoomEvent.TrackUnsubscribed,old.track,old,peer.user);}
-   const pub=publication(media,source);peer.user.trackPublications.set(source,pub);
+   if(old){peer.user.trackPublications.delete(source);this.emit(RoomEvent.TrackUnsubscribed,old.track,old,peer.user);old.track.detach();}
+   const pub=publication(media,source,null,peer.transceivers[sources.indexOf(source)]?.receiver);peer.user.trackPublications.set(source,pub);
    this.emit(RoomEvent.TrackPublished,pub,peer.user);this.emit(RoomEvent.TrackSubscribed,pub.track,pub,peer.user);
   }
  }
  drop(id){const peer=this.peers.get(id);if(!peer)return;this.peers.delete(id);
-  for(const pub of peer.user.trackPublications.values())this.emit(RoomEvent.TrackUnsubscribed,pub.track,pub,peer.user);
-  try{peer.pc.close();}catch{}this.remoteParticipants.delete(peer.user.identity);this.emit(RoomEvent.ParticipantDisconnected,peer.user);}
+  const pubs=[...peer.user.trackPublications.values()];peer.user.trackPublications.clear();this.remoteParticipants.delete(peer.user.identity);
+  for(const pub of pubs){this.emit(RoomEvent.TrackUnsubscribed,pub.track,pub,peer.user);pub.track.detach();}
+  peer.pc.ontrack=null;peer.pc.onicecandidate=null;peer.pc.onconnectionstatechange=null;peer.media.clear();peer.pending.length=0;
+  try{peer.pc.close();}catch{}this.emit(RoomEvent.ParticipantDisconnected,peer.user);}
  async startAudio(){for(const el of document.querySelectorAll('#remoteAudio audio'))try{await el.play();}catch{}}
  fail(){if(!this.closed){console.warn('[Zeon Direct] Sinalização interrompida.');void this.disconnect();}}
  async disconnect(){if(this.closed)return;this.closed=true;this.connected=false;clearInterval(this.timer);clearInterval(this.tokenTimer);
