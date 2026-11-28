@@ -1,0 +1,21 @@
+name: Zeon Web W1 — receiver regression
+on:
+  push:
+    branches: [feature/w1-receiver-stability]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  receiver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check JS syntax and mocked WebRTC receiver
+        run: |
+          node --check zeon-direct-call.js
+          node --check unified.js
+          node --test tests/w1-receiver.test.cjs
