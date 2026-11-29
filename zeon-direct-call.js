@@ -29,6 +29,34 @@ async function applyScreenEncoding(sender,options,stillCurrent=()=>true){
  }
  return false;
 }
+// W2.1: browser congestion control remains authoritative; adjust only the per-peer ceiling.
+function screenBandwidth(report){
+ if(!report?.forEach||!report?.get)return null;
+ const outgoing=[];
+ report.forEach(s=>{if(s.type==='outbound-rtp'&&(s.kind||s.mediaType)==='video'&&!s.isRemote)outgoing.push(s);});
+ // sender.getStats() is scoped to this sender. Do not guess an unrelated candidate pair.
+ const stat=outgoing.sort((a,b)=>(b.bytesSent||0)-(a.bytesSent||0))[0];
+ const transport=stat?.transportId&&report.get(stat.transportId);
+ const pair=transport?.selectedCandidatePairId&&report.get(transport.selectedCandidatePairId);
+ const available=pair?.availableOutgoingBitrate;
+ if(pair?.state!=='succeeded'||!Number.isFinite(available)||available<=0)return null;
+ return {available,bandwidthLimited:stat.qualityLimitationReason==='bandwidth'};
+}
+function nextScreenCeiling(state,ceiling,sample,reserve=160000){
+ const floor=Math.min(ceiling,350000),current=state.target;
+ if(!sample||!Number.isFinite(sample.available)||sample.available<=0){
+  const missing=state.missing+1;
+  return {target:missing>=3?ceiling:current,good:0,bad:0,missing:Math.min(3,missing)};
+ }
+ const availableBudget=Math.floor((sample.available*.8-reserve)/50000)*50000;
+ const budget=Math.max(floor,Math.min(ceiling,availableBudget));
+ const bad=sample.bandwidthLimited&&budget<current*.8?state.bad+1:0;
+ const good=!sample.bandwidthLimited&&current<ceiling&&availableBudget>current*1.2?state.good+1:0;
+ let target=current;
+ if(bad>=2)target=Math.max(floor,budget,Math.round(current*.7));
+ else if(good>=3)target=Math.min(ceiling,budget,Math.max(current+100000,Math.round(current*1.2)));
+ return {target,good:target!==current?0:Math.min(3,good),bad:target!==current?0:Math.min(2,bad),missing:0};
+}
 function publication(media,source,senders,receiver){
  const attached=new Set();let pendingReceiverStats=null;
  const track={kind:media.kind,mediaStreamTrack:media,attach(el){
@@ -58,7 +86,7 @@ function publication(media,source,senders,receiver){
  return {source,track,videoTrack:media.kind==='video'?track:null,audioTrack:media.kind==='audio'?track:null,isMuted:false,isSubscribed:true};
 }
 class Room{
- constructor(){this.localParticipant=null;this.remoteParticipants=new Map();this.activeSpeakers=[];this.listeners=new Map();this.peers=new Map();this.media=new Map();this.screenEncoding=null;this.connected=false;this.closed=true;this.socket=null;this.counter=0;this.joinRef=null;this.timer=null;this.tokenTimer=null;this.id=null;this.topic=null;}
+ constructor(){this.localParticipant=null;this.remoteParticipants=new Map();this.activeSpeakers=[];this.listeners=new Map();this.peers=new Map();this.media=new Map();this.screenEncoding=null;this.screenAdaptTimer=null;this.connected=false;this.closed=true;this.socket=null;this.counter=0;this.joinRef=null;this.timer=null;this.tokenTimer=null;this.id=null;this.topic=null;}
  on(ev,cb){if(!this.listeners.has(ev))this.listeners.set(ev,new Set());this.listeners.get(ev).add(cb);return this;}
  off(ev,cb){this.listeners.get(ev)?.delete(cb);return this;}
  emit(ev,...args){for(const f of [...(this.listeners.get(ev)||[])])try{f(...args);}catch(e){console.error('[Zeon Direct]',e);}}
@@ -101,7 +129,7 @@ class Room{
   if(!media||!sources.includes(source))throw Error('Trilha inválida.');
   await this.remove(source);if(this.closed)throw Error('Chamada encerrada.');
   this.media.set(source,media);
-  if(source===Source.ScreenShare)this.screenEncoding=screenEncodingOptions(encoding);
+  if(source===Source.ScreenShare){this.screenEncoding=screenEncodingOptions(encoding);this.startScreenAdaptation();}
   const pub=publication(media,source,()=>[...this.peers.values()].map(p=>p.transceivers[sources.indexOf(source)]?.sender).filter(Boolean));
   this.localParticipant.trackPublications.set(source,pub);this.flags();
   media.addEventListener?.('ended',()=>{if(this.media.get(source)===media)void this.remove(source);},{once:true});
@@ -110,17 +138,65 @@ class Room{
  }
  async remove(source,stop=true){
   const pub=this.localParticipant?.trackPublications.get(source);if(!pub)return;
-  this.localParticipant.trackPublications.delete(source);this.media.delete(source);if(source===Source.ScreenShare)this.screenEncoding=null;this.flags();
+  this.localParticipant.trackPublications.delete(source);this.media.delete(source);if(source===Source.ScreenShare){this.screenEncoding=null;this.stopScreenAdaptation();}this.flags();
   await Promise.all([...this.peers.values()].map(p=>p.transceivers[sources.indexOf(source)].sender.replaceTrack(null).catch(()=>{})));
   if(stop)try{pub.track.mediaStreamTrack.stop();}catch{}
   this.signal({type:'state',sources:[...this.media.keys()]});this.emit(RoomEvent.LocalTrackUnpublished,pub,this.localParticipant);
  }
- configureScreenSender(peer){
+ screenSession(peer){
   const media=this.media.get(Source.ScreenShare),options=this.screenEncoding,sender=peer.transceivers[sources.indexOf(Source.ScreenShare)]?.sender;
-  const current=()=>!this.closed&&this.peers.get(peer.id)===peer&&this.media.get(Source.ScreenShare)===media&&this.screenEncoding===options&&sender?.track===media;
-  if(!media||!options||!sender)return Promise.resolve(false);
-  const job=(peer.screenConfigJob||Promise.resolve()).catch(()=>{}).then(()=>applyScreenEncoding(sender,options,current));peer.screenConfigJob=job;
+  if(!media||!options||!sender||this.closed||this.peers.get(peer.id)!==peer)return null;
+  let session=peer.screenAdapt;
+  if(!session||session.media!==media||session.options!==options||session.sender!==sender){
+   session={media,options,sender,state:{target:options.maxBitrate,good:0,bad:0,missing:0},busy:false,configured:false};
+   peer.screenAdapt=session;
+  }
+  return session;
+ }
+ screenSessionCurrent(peer,session){
+  return !this.closed&&this.peers.get(peer.id)===peer&&peer.screenAdapt===session&&this.media.get(Source.ScreenShare)===session.media&&this.screenEncoding===session.options&&session.sender.track===session.media;
+ }
+ configureScreenSender(peer){
+  const session=this.screenSession(peer);if(!session)return Promise.resolve(false);
+  return this.queueScreenConfig(peer,session,()=>session.state.target);
+ }
+ queueScreenConfig(peer,session,target){
+  const current=()=>this.screenSessionCurrent(peer,session);
+  const job=(peer.screenConfigJob||Promise.resolve()).catch(()=>{}).then(async()=>{
+   if(!current())return false;
+   const ok=await applyScreenEncoding(session.sender,{...session.options,maxBitrate:target()},current);
+   if(current()&&ok)session.configured=true;
+   return ok;
+  });peer.screenConfigJob=job;
   return job;
+ }
+ startScreenAdaptation(){
+  if(this.screenAdaptTimer!==null)return;
+  this.screenAdaptTimer=setInterval(()=>this.tickScreenAdaptation(),4000);
+  this.screenAdaptTimer?.unref?.();
+ }
+ stopScreenAdaptation(){
+  if(this.screenAdaptTimer!==null)clearInterval(this.screenAdaptTimer);
+  this.screenAdaptTimer=null;
+  for(const peer of this.peers.values())peer.screenAdapt=null;
+ }
+ tickScreenAdaptation(){
+  if(this.closed||!this.screenEncoding)return;
+  for(const peer of this.peers.values())void this.adaptScreenPeer(peer);
+ }
+ async adaptScreenPeer(peer){
+  const s=this.screenSession(peer);
+  if(!s||s.busy||!s.configured||!this.screenSessionCurrent(peer,s)||typeof s.sender.getStats!=='function')return;
+  s.busy=true;
+  try{
+   let sample=null;
+   try{sample=screenBandwidth(await s.sender.getStats());}catch{}
+   if(!this.screenSessionCurrent(peer,s))return;
+   const next=nextScreenCeiling(s.state,s.options.maxBitrate,sample,this.media.has(Source.Camera)?900000:160000);
+   if(next.target===s.state.target){s.state=next;return;}
+   const ok=await this.queueScreenConfig(peer,s,()=>next.target);
+   if(this.screenSessionCurrent(peer,s))s.state=ok?next:{...s.state,good:0,bad:0,missing:0};
+  }finally{s.busy=false;}
  }
  flags(){const p=this.localParticipant;p.isMicrophoneEnabled=this.media.has(Source.Microphone);p.isCameraEnabled=this.media.has(Source.Camera);p.isScreenShareEnabled=this.media.has(Source.ScreenShare);}
  async connect(info){
@@ -211,18 +287,18 @@ class Room{
    this.emit(RoomEvent.TrackPublished,pub,peer.user);this.emit(RoomEvent.TrackSubscribed,pub.track,pub,peer.user);
   }
  }
- drop(id){const peer=this.peers.get(id);if(!peer)return;this.peers.delete(id);
+ drop(id){const peer=this.peers.get(id);if(!peer)return;this.peers.delete(id);peer.screenAdapt=null;
   const pubs=[...peer.user.trackPublications.values()];peer.user.trackPublications.clear();this.remoteParticipants.delete(peer.user.identity);
   for(const pub of pubs){this.emit(RoomEvent.TrackUnsubscribed,pub.track,pub,peer.user);pub.track.detach();}
   peer.pc.ontrack=null;peer.pc.onicecandidate=null;peer.pc.onconnectionstatechange=null;peer.media.clear();peer.pending.length=0;
   try{peer.pc.close();}catch{}this.emit(RoomEvent.ParticipantDisconnected,peer.user);}
  async startAudio(){for(const el of document.querySelectorAll('#remoteAudio audio'))try{await el.play();}catch{}}
  fail(){if(!this.closed){console.warn('[Zeon Direct] Sinalização interrompida.');void this.disconnect();}}
- async disconnect(){if(this.closed)return;this.closed=true;this.connected=false;clearInterval(this.timer);clearInterval(this.tokenTimer);
+ async disconnect(){if(this.closed)return;this.closed=true;this.connected=false;this.stopScreenAdaptation();clearInterval(this.timer);clearInterval(this.tokenTimer);
   if(this.socket?.readyState===1){try{this.send('presence',{type:'presence',event:'untrack',payload:{}});this.send('phx_leave',{});}catch{}}
   try{this.socket?.close();}catch{}for(const id of [...this.peers.keys()])this.drop(id);
   for(const source of [...this.media.keys()])await this.remove(source);this.emit(RoomEvent.Disconnected);
  }
 }
-return Object.freeze({Room,RoomEvent,Track,mode:'p2p-supabase',sources,screenEncodingOptions,applyScreenEncoding});
+return Object.freeze({Room,RoomEvent,Track,mode:'p2p-supabase',sources,screenEncodingOptions,applyScreenEncoding,screenBandwidth,nextScreenCeiling});
 });
