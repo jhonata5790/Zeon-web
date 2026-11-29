@@ -225,7 +225,8 @@ function renderVoice(c){const root=$('#workspace');root.className='workspace voi
 async function refreshReceiverHealth(){
  if(document.hidden||!receiverHealth)return;
  const share=stageSource(),video=$('#callSharedScreen');
- if(!share||share.person===S.room?.localParticipant||!video?.isConnected||!$('#screenReceiveStats'))return;
+ if(!share||share.person===S.room?.localParticipant||!video?.isConnected||!$('#screenReceiveStats')||typeof share.track.getReceiverStats!=='function')return;
+ receiverHealth.bind(share.track,video);
  const result=await receiverHealth.tick(performance.now(),true);
  if(!result||stageSource()?.track!==share.track||$('#callSharedScreen')!==video||document.hidden)return;
  const label=$('#screenReceiveStats'),button=$('.receiver-buffer-toggle');
