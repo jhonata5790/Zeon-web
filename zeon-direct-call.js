@@ -7,6 +7,7 @@ const Source=Object.freeze({Microphone:'microphone',Camera:'camera',ScreenShare:
 const sources=[Source.Microphone,Source.Camera,Source.ScreenShare,Source.ScreenShareAudio],kinds=['audio','video','video','audio'];
 const RoomEvent=Object.freeze({ParticipantConnected:'ParticipantConnected',ParticipantDisconnected:'ParticipantDisconnected',TrackSubscribed:'TrackSubscribed',TrackUnsubscribed:'TrackUnsubscribed',TrackPublished:'TrackPublished',TrackUnpublished:'TrackUnpublished',LocalTrackPublished:'LocalTrackPublished',LocalTrackUnpublished:'LocalTrackUnpublished',TrackMuted:'TrackMuted',TrackUnmuted:'TrackUnmuted',ActiveSpeakersChanged:'ActiveSpeakersChanged',Disconnected:'Disconnected'});
 const Track={Kind:{Audio:'audio',Video:'video'},Source};
+const RECOVERY_GRACE=5000,RECOVERY_INTERVAL=12000,RECOVERY_MAX=3;
 const UUID=/^[a-f\d]{8}-[a-f\d]{4}-[1-8][a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i;
 function screenEncodingOptions(input={}){
  const raw=input?.screenShareEncoding||{};
@@ -278,7 +279,7 @@ class Room{
   const user={identity:meta.userId+':'+meta.deviceId,name:meta.name||'Participante',trackPublications:new Map(),getTrackPublication(s){return this.trackPublications.get(s)||null;}};
   this.remoteParticipants.set(user.identity,user);this.emit(RoomEvent.ParticipantConnected,user);
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
-  const peer={id:meta.deviceId,user,pc,transceivers:[],media:new Map(),flags:new Set(),pending:[],offered:false};this.peers.set(peer.id,peer);
+  const peer={id:meta.deviceId,user,pc,transceivers:[],media:new Map(),flags:new Set(),pending:[],offered:false,offerTimer:null,recoveryTimer:null,recoveryAttempts:0,recoveryState:'initial',negotiation:Promise.resolve(),lastOffer:null,lastAnswer:null};this.peers.set(peer.id,peer);
   peer.transceivers=sources.map((source,i)=>{const t=pc.addTransceiver(kinds[i],{direction:'sendrecv'});const local=this.media.get(source);if(local)void t.sender.replaceTrack(local).then(()=>{if(source===Source.ScreenShare)return this.configureScreenSender(peer);}).catch(()=>{});return t;});
   pc.onicecandidate=e=>{if(e.candidate)this.signal({to:peer.id,type:'ice',candidate:e.candidate.toJSON?.()||e.candidate});};
   pc.ontrack=e=>{
@@ -286,29 +287,122 @@ class Room{
    const source=sources[index];peer.media.set(source,e.track);this.sync(peer);
    e.track.addEventListener?.('unmute',()=>this.sync(peer));e.track.addEventListener?.('ended',()=>{if(peer.media.get(source)===e.track){peer.media.delete(source);this.sync(peer);}});
   };
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')this.emit('NetworkIssue',Error('Conexão direta indisponível: esta rede pode precisar de TURN.'));};
+  pc.onconnectionstatechange=()=>this.observePeer(peer);
+  pc.oniceconnectionstatechange=()=>this.observePeer(peer);
   if(this.id<peer.id)void this.offer(peer);
  }
- async offer(peer){if(peer.offered||this.closed)return;peer.offered=true;
-  try{await peer.pc.setLocalDescription(await peer.pc.createOffer());
+ peerCurrent(peer){return !this.closed&&this.peers.get(peer.id)===peer;}
+ peerHealthy(peer){return ['connected','completed'].includes(peer.pc.iceConnectionState)||peer.pc.connectionState==='connected';}
+ peerBroken(peer){return ['failed','disconnected'].includes(peer.pc.connectionState)||['failed','disconnected'].includes(peer.pc.iceConnectionState);}
+ clearPeerRecovery(peer){if(peer.recoveryTimer!=null)clearTimeout(peer.recoveryTimer);peer.recoveryTimer=null;}
+ clearPeerOffer(peer){if(peer.offerTimer!=null)clearTimeout(peer.offerTimer);peer.offerTimer=null;}
+ scheduleRecovery(peer,delay){
+  if(!this.peerCurrent(peer)||peer.recoveryTimer!=null||peer.recoveryState==='exhausted')return;
+  peer.recoveryTimer=setTimeout(()=>{peer.recoveryTimer=null;void this.recoverPeer(peer);},delay);
+  peer.recoveryTimer?.unref?.();
+ }
+ recoveryStatus(peer,state){
+  if(peer.recoveryState===state)return;peer.recoveryState=state;
+  this.emit('PeerRecovery',{identity:peer.user.identity,state,attempts:peer.recoveryAttempts});
+ }
+ observePeer(peer){
+  if(!this.peerCurrent(peer))return;
+  if(this.peerHealthy(peer)){this.clearPeerRecovery(peer);peer.recoveryAttempts=0;this.recoveryStatus(peer,'connected');return;}
+  if(this.peerBroken(peer)&&peer.recoveryState!=='exhausted'){
+   if(peer.recoveryState!=='recovering')this.recoveryStatus(peer,'interrupted');
+   this.scheduleRecovery(peer,peer.pc.connectionState==='failed'||peer.pc.iceConnectionState==='failed'?1000:RECOVERY_GRACE);
+  }
+ }
+ serializePeer(peer,fn){
+  const task=(peer.negotiation||Promise.resolve()).catch(()=>{}).then(()=>this.peerCurrent(peer)?fn():undefined);
+  peer.negotiation=task;return task;
+ }
+ async recoverPeer(peer){
+  if(!this.peerCurrent(peer)||!this.connected)return;
+  if(this.peerHealthy(peer)){this.observePeer(peer);return;}
+  if(!this.peerBroken(peer)&&peer.recoveryState!=='recovering')return;
+  if(peer.recoveryAttempts>=RECOVERY_MAX){
+   this.recoveryStatus(peer,'exhausted');this.emit('NetworkIssue',Error('Uma conexão direta não pôde ser recuperada. Esta rede pode precisar de TURN.'));return;
+  }
+  peer.recoveryAttempts++;this.recoveryStatus(peer,'recovering');
+  try{
+   // Keep a single offerer per pair. Updated peers can ask their elected offerer to restart.
+   if(this.id<peer.id)await this.restartPeer(peer);
+   else this.signal({to:peer.id,type:'restart-request'});
+  }catch{}
+  if(this.peerCurrent(peer)&&!this.peerHealthy(peer))this.scheduleRecovery(peer,RECOVERY_INTERVAL);
+ }
+ async restartPeer(peer){
+  return this.serializePeer(peer,async()=>{
+   if(!this.peerCurrent(peer)||!this.connected)return;
+   const pc=peer.pc;
+   if(pc.signalingState==='have-local-offer'){
+    this.signal({to:peer.id,type:'offer',sdp:pc.localDescription});return;
+   }
+   if(pc.signalingState!=='stable')return;
+   const offer=await pc.createOffer({iceRestart:true});
+   if(!this.peerCurrent(peer))return;
+   await pc.setLocalDescription(offer);
+   if(!this.peerCurrent(peer))return;
+   this.signal({to:peer.id,type:'offer',sdp:pc.localDescription});
+  });
+ }
+ async offer(peer){
+  if(peer.offered||!this.peerCurrent(peer))return;peer.offered=true;
+  try{await this.serializePeer(peer,async()=>{
+   const offer=await peer.pc.createOffer();
+   if(!this.peerCurrent(peer))return;
+   await peer.pc.setLocalDescription(offer);
    const retry=(attempt=0)=>{
-    if(this.closed||!this.peers.has(peer.id)||peer.pc.remoteDescription)return;
+    peer.offerTimer=null;
+    if(!this.peerCurrent(peer)||peer.pc.remoteDescription)return;
     this.signal({to:peer.id,type:'offer',sdp:peer.pc.localDescription});
-    if(attempt<5)setTimeout(()=>retry(attempt+1),1500*(attempt+1));
+    if(attempt<5){peer.offerTimer=setTimeout(()=>retry(attempt+1),1500*(attempt+1));peer.offerTimer?.unref?.();}
    };retry();
-  }catch(e){this.emit('NetworkIssue',e);}}
+  });}catch(e){if(this.peerCurrent(peer))this.emit('NetworkIssue',e);}
+ }
  async handle(data){
   if(this.closed||!data||data.to&&data.to!==this.id||data.from===this.id)return;
   const peer=this.peers.get(data.from);if(!peer)return;
-  try{
-   if(data.type==='offer'&&data.sdp?.type==='offer'){await peer.pc.setRemoteDescription(data.sdp);await this.flush(peer);await peer.pc.setLocalDescription(await peer.pc.createAnswer());this.signal({to:peer.id,type:'answer',sdp:peer.pc.localDescription});this.stateTo(peer);void this.configureScreenSender(peer);}
-   else if(data.type==='answer'&&data.sdp?.type==='answer'){await peer.pc.setRemoteDescription(data.sdp);await this.flush(peer);this.stateTo(peer);void this.configureScreenSender(peer);}
-   else if(data.type==='ice'&&data.candidate){if(!peer.pc.remoteDescription)peer.pending.push(data.candidate);else await peer.pc.addIceCandidate(data.candidate);}
-   else if(data.type==='state'&&Array.isArray(data.sources)){peer.flags=new Set(data.sources.filter(s=>sources.includes(s)));this.sync(peer);}
-  }catch(e){console.warn('[Zeon Direct] Negociação:',e?.message);this.emit('NetworkIssue',e);}
+  if(data.type==='restart-request'){
+   if(data.to===this.id&&this.id<peer.id&&this.connected&&peer.pc.remoteDescription){
+    // Coalesce repeated requests; never allow unbounded renegotiation.
+    const now=Date.now();
+    if(peer.lastRestartRequest==null||now-peer.lastRestartRequest>=RECOVERY_INTERVAL){
+     peer.lastRestartRequest=now;
+     try{await this.restartPeer(peer);}catch{}
+    }
+   }return;
+  }
+  try{await this.serializePeer(peer,async()=>{
+   const pc=peer.pc;
+   if(data.type==='offer'&&data.sdp?.type==='offer'){
+    if(peer.lastOffer===data.sdp.sdp&&peer.lastAnswer){this.signal({to:peer.id,type:'answer',sdp:peer.lastAnswer});return;}
+    if(pc.signalingState&&pc.signalingState!=='stable')return;
+    await pc.setRemoteDescription(data.sdp);if(!this.peerCurrent(peer))return;
+    await this.flush(peer);const answer=await pc.createAnswer();if(!this.peerCurrent(peer))return;
+    await pc.setLocalDescription(answer);if(!this.peerCurrent(peer))return;
+    peer.lastOffer=data.sdp.sdp;peer.lastAnswer=pc.localDescription;
+    this.signal({to:peer.id,type:'answer',sdp:pc.localDescription});this.stateTo(peer);void this.configureScreenSender(peer);
+   }else if(data.type==='answer'&&data.sdp?.type==='answer'){
+    if(pc.signalingState&&pc.signalingState!=='have-local-offer')return;
+    await pc.setRemoteDescription(data.sdp);if(!this.peerCurrent(peer))return;
+    this.clearPeerOffer(peer);await this.flush(peer);this.stateTo(peer);void this.configureScreenSender(peer);
+   }else if(data.type==='ice'&&data.candidate){
+    if(!pc.remoteDescription||!this.candidateMatches(peer,data.candidate)){if(peer.pending.length<128)peer.pending.push(data.candidate);}
+    else try{await pc.addIceCandidate(data.candidate);}catch{}
+   }else if(data.type==='state'&&Array.isArray(data.sources)){peer.flags=new Set(data.sources.filter(s=>sources.includes(s)));this.sync(peer);}
+  });}catch(e){if(this.peerCurrent(peer)){console.warn('[Zeon Direct] Negociação:',e?.message);this.emit('NetworkIssue',e);}}
+ }
+ candidateMatches(peer,candidate){
+  const fragment=candidate.usernameFragment;
+  const sdp=peer.pc.remoteDescription?.sdp;
+  if(!fragment||typeof sdp!=='string')return true;
+  const fragments=[...sdp.matchAll(/^a=ice-ufrag:([^\r\n]+)\r?$/gm)].map(m=>m[1]);
+  return !fragments.length||fragments.includes(fragment);
  }
  stateTo(peer){this.signal({to:peer.id,type:'state',sources:[...this.media.keys()]});}
- async flush(peer){for(const c of peer.pending.splice(0))try{await peer.pc.addIceCandidate(c);}catch{}}
+ async flush(peer){for(const c of peer.pending.splice(0)){if(!this.peerCurrent(peer))return;if(!this.candidateMatches(peer,c))continue;try{await peer.pc.addIceCandidate(c);}catch{}}}
  sync(peer){
   if(this.peers.get(peer.id)!==peer)return;
   for(const source of sources){
@@ -322,10 +416,10 @@ class Room{
    this.emit(RoomEvent.TrackPublished,pub,peer.user);this.emit(RoomEvent.TrackSubscribed,pub.track,pub,peer.user);
   }
  }
- drop(id){const peer=this.peers.get(id);if(!peer)return;this.peers.delete(id);peer.screenAdapt=null;
+ drop(id){const peer=this.peers.get(id);if(!peer)return;this.peers.delete(id);peer.screenAdapt=null;this.clearPeerRecovery(peer);this.clearPeerOffer(peer);
   const pubs=[...peer.user.trackPublications.values()];peer.user.trackPublications.clear();this.remoteParticipants.delete(peer.user.identity);
   for(const pub of pubs){this.emit(RoomEvent.TrackUnsubscribed,pub.track,pub,peer.user);pub.track.detach();}
-  peer.pc.ontrack=null;peer.pc.onicecandidate=null;peer.pc.onconnectionstatechange=null;peer.media.clear();peer.pending.length=0;
+  peer.pc.ontrack=null;peer.pc.onicecandidate=null;peer.pc.onconnectionstatechange=null;peer.pc.oniceconnectionstatechange=null;peer.media.clear();peer.pending.length=0;
   try{peer.pc.close();}catch{}this.emit(RoomEvent.ParticipantDisconnected,peer.user);}
  async startAudio(){for(const el of document.querySelectorAll('#remoteAudio audio'))try{await el.play();}catch{}}
  fail(){if(!this.closed){console.warn('[Zeon Direct] Sinalização interrompida.');void this.disconnect();}}
