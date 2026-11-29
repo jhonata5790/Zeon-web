@@ -84,6 +84,10 @@ async function verifyDesktop(engine,label){
   assert.deepEqual(details.requests,['workspace'],label+' fullscreen requested on incorrect node');
   assert.equal(details.hasFocus,false,label+' old focus activated instead of fullscreen');
   assert.match(details.label,/Sair da tela cheia/);
+  await page.locator('.zeon-deepscan-toggle').click();
+  await page.waitForFunction(()=>document.querySelector('.zeon-deepscan-report')?.textContent.includes('video/VP9'));
+  assert.equal(await page.locator('.zeon-deepscan-panel').isVisible(),true);
+  assert.ok(!(await page.locator('.zeon-deepscan-report').textContent()).includes('192.0.2.1'));
   // The room may redraw videos while a participant joins; the root must survive.
   await page.evaluate(()=>{
    window.__beforeScreen=document.querySelector('#callSharedScreen');
@@ -97,6 +101,9 @@ async function verifyDesktop(engine,label){
   assert.equal(await page.evaluate(()=>document.fullscreenElement?.id),'workspace',label+' fullscreen lost after room rerender');
   assert.equal(await page.locator('.broadcast-focus-toggle').getAttribute('aria-label'),'Sair da tela cheia');
   assert.equal(await page.evaluate(()=>window.__beforeScreen===document.querySelector('#callSharedScreen')&&window.__beforeStage===document.querySelector('.call-broadcast')&&window.__beforeAttachCount===window.__screenAttachCount),true,label+' playing video or stage recreated');
+  assert.equal(await page.locator('.zeon-deepscan-panel').isVisible(),true,label+' diagnostic panel lost on participant change');
+  await page.locator('.zeon-deepscan-panel').getByRole('button',{name:'Fechar'}).click();
+  assert.equal(await page.locator('.zeon-deepscan-panel').isVisible(),false);
   // Exiting through the same button, and subsequently by the browser (Escape).
   await page.locator('.broadcast-focus-toggle').click();
   await page.waitForFunction(()=>!document.fullscreenElement);
@@ -115,6 +122,7 @@ async function verifyDesktop(engine,label){
   });
   await page.waitForFunction(()=>!document.fullscreenElement);
   assert.equal(await page.locator('#callSharedScreen').count(),0,label+' screen element survived stream end');
+  assert.equal(await page.locator('.zeon-deepscan-panel').count(),0,label+' diagnostic panel survived stream end');
   assert.deepEqual(t.errors,[],label+' uncaught JS errors');
   console.log('PASS '+label+': fullscreen, exit, Escape, participant rerender, share ending');
  }finally{await stop(t);}
