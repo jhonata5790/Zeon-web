@@ -292,7 +292,7 @@ class Room{
   if(this.id<peer.id)void this.offer(peer);
  }
  peerCurrent(peer){return !this.closed&&this.peers.get(peer.id)===peer;}
- peerHealthy(peer){return ['connected','completed'].includes(peer.pc.iceConnectionState)||peer.pc.connectionState==='connected';}
+ peerHealthy(peer){return !this.peerBroken(peer)&&(peer.pc.connectionState==='connected'||(!peer.pc.connectionState&&['connected','completed'].includes(peer.pc.iceConnectionState)));}
  peerBroken(peer){return ['failed','disconnected'].includes(peer.pc.connectionState)||['failed','disconnected'].includes(peer.pc.iceConnectionState);}
  clearPeerRecovery(peer){if(peer.recoveryTimer!=null)clearTimeout(peer.recoveryTimer);peer.recoveryTimer=null;}
  clearPeerOffer(peer){if(peer.offerTimer!=null)clearTimeout(peer.offerTimer);peer.offerTimer=null;}
@@ -320,7 +320,7 @@ class Room{
  async recoverPeer(peer){
   if(!this.peerCurrent(peer)||!this.connected)return;
   if(this.peerHealthy(peer)){this.observePeer(peer);return;}
-  if(!this.peerBroken(peer)&&peer.recoveryState!=='recovering')return;
+  if(!this.peerBroken(peer)&&peer.recoveryState!=='recovering'){this.recoveryStatus(peer,'initial');return;}
   if(peer.recoveryAttempts>=RECOVERY_MAX){
    this.recoveryStatus(peer,'exhausted');this.emit('NetworkIssue',Error('Uma conexão direta não pôde ser recuperada. Esta rede pode precisar de TURN.'));return;
   }
@@ -376,7 +376,7 @@ class Room{
   }
   try{await this.serializePeer(peer,async()=>{
    const pc=peer.pc;
-   if(data.type==='offer'&&data.sdp?.type==='offer'){
+   if(data.type==='offer'&&data.sdp?.type==='offer'&&typeof data.sdp.sdp==='string'){
     if(peer.lastOffer===data.sdp.sdp&&peer.lastAnswer){this.signal({to:peer.id,type:'answer',sdp:peer.lastAnswer});return;}
     if(pc.signalingState&&pc.signalingState!=='stable')return;
     await pc.setRemoteDescription(data.sdp);if(!this.peerCurrent(peer))return;
@@ -384,7 +384,7 @@ class Room{
     await pc.setLocalDescription(answer);if(!this.peerCurrent(peer))return;
     peer.lastOffer=data.sdp.sdp;peer.lastAnswer=pc.localDescription;
     this.signal({to:peer.id,type:'answer',sdp:pc.localDescription});this.stateTo(peer);void this.configureScreenSender(peer);
-   }else if(data.type==='answer'&&data.sdp?.type==='answer'){
+   }else if(data.type==='answer'&&data.sdp?.type==='answer'&&typeof data.sdp.sdp==='string'){
     if(pc.signalingState&&pc.signalingState!=='have-local-offer')return;
     await pc.setRemoteDescription(data.sdp);if(!this.peerCurrent(peer))return;
     this.clearPeerOffer(peer);await this.flush(peer);this.stateTo(peer);void this.configureScreenSender(peer);
