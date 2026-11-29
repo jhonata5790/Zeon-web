@@ -681,3 +681,11 @@
   z-index:5!important;
   max-width:calc(100% - 32px)!important;
 }
+
+/* W1.1 — receiver quality; keep controls compact on mobile and fullscreen. */
+.broadcast-label:has(.receiver-health){flex-wrap:wrap;gap:5px 8px;}
+.receiver-health{font-variant-numeric:tabular-nums;font-size:11px;white-space:nowrap;}
+.receiver-buffer-toggle{font:inherit;font-size:11px;padding:4px 7px;border:1px solid #ffffff40;border-radius:6px;background:#15182b;color:#f5f5ff;cursor:pointer;}
+.receiver-buffer-toggle[hidden]{display:none;}
+.receiver-buffer-toggle[aria-pressed="true"]{border-color:#a78bfa;color:#d7c9ff;}
+.receiver-buffer-toggle:focus-visible{outline:2px solid #a78bfa;outline-offset:2px;}
