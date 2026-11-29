@@ -14,6 +14,11 @@ function publication(media,source,senders,receiver){
   const node=el||document.createElement(media.kind==='audio'?'audio':'video');node.autoplay=true;node.playsInline=true;if(!attached.has(node)||!node.srcObject)node.srcObject=new MediaStream([media]);attached.add(node);return node;
  },detach(el){const selected=el?[el]:[...attached];for(const n of selected){if(n.srcObject)n.srcObject=null;attached.delete(n);}return selected;},
  async getSenderStats(){const output=[];for(const sender of senders?.()||[])try{(await sender.getStats()).forEach(v=>{if(v.type==='outbound-rtp'&&!v.isRemote)output.push({...v,type:v.kind||media.kind});});}catch{}return output;},
+ setReceiverBufferTarget(ms){
+  if(source!==Source.ScreenShare||!receiver||!('jitterBufferTarget' in receiver))return false;
+  if(ms!==null&&(!Number.isFinite(ms)||ms<0||ms>400))return false;
+  try{receiver.jitterBufferTarget=ms;return true;}catch{return false;}
+ },
  getReceiverStats(){
   if(!receiver?.getStats)return Promise.resolve(null);
   if(pendingReceiverStats)return pendingReceiverStats;
