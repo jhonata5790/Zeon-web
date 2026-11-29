@@ -1,7 +1,7 @@
 name: Zeon Web W1 — receiver regression
 on:
   push:
-    branches: [feature/w1-receiver-stability, feature/w1-1-receiver-health, feature/w2-sender-quality, feature/w2-1-adaptive-sender, feature/w3-deepscan-web]
+    branches: [feature/w1-receiver-stability, feature/w1-1-receiver-health, feature/w2-sender-quality, feature/w2-1-adaptive-sender, feature/w3-deepscan-web, feature/w4-connection-recovery]
   pull_request:
     branches: [main]
 permissions:
@@ -21,4 +21,4 @@ jobs:
           node --check receiver-health.js
           node --check share-quality.js
           node --check deepscan-web.js
-          node --test tests/w1-receiver.test.cjs tests/w1-1-health.test.cjs tests/w2-sender.test.cjs tests/w2-1-adaptive.test.cjs tests/w3-deepscan.test.cjs
+          node --test tests/w1-receiver.test.cjs tests/w1-1-health.test.cjs tests/w2-sender.test.cjs tests/w2-1-adaptive.test.cjs tests/w3-deepscan.test.cjs tests/w4-recovery.test.cjs
