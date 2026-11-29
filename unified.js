@@ -319,7 +319,8 @@ async function setMedia(kind){const room=S.room;if(!room||S.busy)return;S.busy=t
 async function openPicker(){if(!S.room)return;
  if(window.desktop?.isWeb){
   if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Seu navegador não oferece compartilhamento de tela.');
-  await S.room.localParticipant.setScreenShareEnabled(true);
+  const options=shareQual.transmissionOptions(prefs);
+  await S.room.localParticipant.setScreenShareEnabled(true,options.capture,options.encoding);
   return;
  }
  S.sources=await window.desktop.listCaptureSources();S.source=null;S.sourceKind='screen';
@@ -334,15 +335,9 @@ function renderSources(){const sources=S.sources.filter(s=>s.type===S.sourceKind
 async function startShare(){if(!S.room||!S.source)return;
  const allowed=compat.shareResolutionAllowed(S.source,prefs.shareResolution);if(allowed===false)throw Error('A resolução selecionada é maior que a fonte. Reduza a qualidade.');
  const chosen=await window.desktop.chooseCaptureSource(S.source.id);if(!chosen)throw Error('Fonte indisponível.');
- const dim=shareQual.PROFILES[prefs.shareResolution];$('#capturePicker').close();
- // Capture FPS and encoder FPS are separate limits in LiveKit. The SDK defaults
- // to h1080fps15 for screen publishing if screenShareEncoding is omitted.
- const fps=[15,30,60].includes(Number(prefs.shareFps))?Number(prefs.shareFps):30;
- const baseBitrate=dim.height<=480?1600000:dim.height<=720?2500000:dim.height<=1080?4000000:6000000;
- const maxBitrate=Math.round(baseBitrate*(fps===60?1.5:fps===15?0.7:1));
- await S.room.localParticipant.setScreenShareEnabled(true,
-  {resolution:{width:dim.width,height:dim.height,frameRate:fps},contentHint:'motion'},
-  {degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate}});
+ $('#capturePicker').close();
+ const options=shareQual.transmissionOptions(prefs);
+ await S.room.localParticipant.setScreenShareEnabled(true,options.capture,options.encoding);
 }
 let modalKind=null;
 function openModal(kind){modalKind=kind;const d=$('#modal');$('#modalInput').value='';
