@@ -48,9 +48,10 @@ function nextScreenCeiling(state,ceiling,sample,reserve=160000){
   const missing=state.missing+1;
   return {target:missing>=3?ceiling:current,good:0,bad:0,missing:Math.min(3,missing)};
  }
- const budget=Math.max(floor,Math.min(ceiling,Math.floor((sample.available*.8-reserve)/50000)*50000));
+ const availableBudget=Math.floor((sample.available*.8-reserve)/50000)*50000;
+ const budget=Math.max(floor,Math.min(ceiling,availableBudget));
  const bad=sample.bandwidthLimited&&budget<current*.8?state.bad+1:0;
- const good=!sample.bandwidthLimited&&budget>current*1.2?state.good+1:0;
+ const good=!sample.bandwidthLimited&&current<ceiling&&availableBudget>current*1.2?state.good+1:0;
  let target=current;
  if(bad>=2)target=Math.max(floor,budget,Math.round(current*.7));
  else if(good>=3)target=Math.min(ceiling,budget,Math.max(current+100000,Math.round(current*1.2)));
