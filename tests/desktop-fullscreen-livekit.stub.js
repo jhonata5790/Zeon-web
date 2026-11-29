@@ -36,6 +36,7 @@ class Room{
  }
  trigger(event){for(const cb of this.listeners.get(event)||[])cb();}
  async connect(){window.__fakeCalls.push('connect');}
+ async screenDiagnostics(){return {mode:'receive',rows:[{key:'private-fixture-id',stat:{id:'fixture',timestamp:performance.now(),frameWidth:1920,frameHeight:1080,mimeType:'video/VP9',ip:'192.0.2.1'}}]};}
  async startAudio(){window.__fakeCalls.push('audio');}
  async disconnect(){window.__fakeCalls.push('disconnect');this.trigger('Disconnected');}
 }

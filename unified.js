@@ -106,7 +106,8 @@ function renderText(c){$('#workspace').className='workspace text-workspace';$('#
  const msgs=S.messageCache?.[c.id];if(msgs)drawMessages($('#textMessages'),msgs);
 }
 const receiverHealth=window.ZeonReceiverHealth?.create();
-let bound=[];function detach(keep=null){if(!keep)receiverHealth?.clear();const retained=[];for(const [t,element] of bound){if(element===keep){retained.push([t,element]);continue;}try{t.detach(element);}catch{}}bound=retained;}
+const deepScan=window.ZeonDeepScan?.create(()=>({room:S.room,track:stageSource()?.track,video:$('#callSharedScreen')}));
+let bound=[];function detach(keep=null){if(!keep){receiverHealth?.clear();deepScan?.clear();}const retained=[];for(const [t,element] of bound){if(element===keep){retained.push([t,element]);continue;}try{t.detach(element);}catch{}}bound=retained;}
 function liveTrack(pub){return pub?.videoTrack||pub?.audioTrack||pub?.track||null;}
 function sourceTrack(person,source){const lib=LK(),pub=lib&&person?.getTrackPublication?.(lib.Track.Source[source]);if(!pub||pub.isMuted||('isSubscribed' in pub&&!pub.isSubscribed))return null;return liveTrack(pub);}
 function participants(){return S.room?[S.room.localParticipant,...S.room.remoteParticipants.values()]:[];}
@@ -193,6 +194,7 @@ function renderVoice(c){const root=$('#workspace');root.className='workspace voi
  // Eventos ActiveSpeakersChanged podem chegar várias vezes por segundo.
  // Alteramos apenas classes/controles; o vídeo permanece conectado à mesma trilha.
  if(root.dataset.voiceSignature===signature&&root.querySelector('.call-layout')){
+  if(share)deepScan?.mount(root.querySelector('.call-broadcast'));
   refreshVoiceChrome(people,share,focus,joined);return;
  }
  const participantHtml=people.length?people.map((p,i)=>{const track=sourceTrack(p,'Camera'),label=personLabel(p),key=escape(p.identity||String(i));
@@ -216,6 +218,7 @@ function renderVoice(c){const root=$('#workspace');root.className='workspace voi
  }
  root.dataset.voiceSignature=signature;
  for(const p of people){const t=sourceTrack(p,'Camera');if(t){const node=Array.from(root.querySelectorAll('[data-camera]')).find(n=>n.dataset.camera===p.identity);if(node)attachInto(t,node);}}
+ if(share)deepScan?.mount(root.querySelector('.call-broadcast'));
  if(share&&share.person!==S.room?.localParticipant&&typeof share.track.getReceiverStats==='function'){
   receiverHealth?.bind(share.track,root.querySelector('#callSharedScreen'));
   void refreshReceiverHealth();
@@ -236,8 +239,9 @@ async function refreshReceiverHealth(){
  label.title=['Recebido: '+number(result.receivedFps,1)+' FPS','Decodificado: '+number(result.decodedFps,1)+' FPS','Exibido (estimado): '+number(result.displayedFps,1)+' FPS','Buffer medido: '+number(result.bufferMs,1)+' ms','Jitter: '+number(result.jitterMs,1)+' ms','Perda: '+number(result.lostPct,1)+'%','Codec: '+(result.codec||'—')].join('\n');
  if(button){button.hidden=!result.bufferAvailable;button.setAttribute('aria-pressed',String(result.adaptive));button.textContent=result.adaptive?'Adaptativo '+(result.bufferTargetMs??'auto')+(result.bufferTargetMs===null?'':' ms'):'Buffer auto';}
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)receiverHealth?.suspend();else void refreshReceiverHealth();});
-window.addEventListener('pagehide',()=>receiverHealth?.clear());
+document.addEventListener('visibilitychange',()=>{deepScan?.visibility();if(document.hidden)receiverHealth?.suspend();else void refreshReceiverHealth();});
+window.addEventListener('pagehide',()=>{receiverHealth?.clear();deepScan?.clear();});
+window.addEventListener('pageshow',()=>{if(stageSource()&&$('#callSharedScreen'))deepScan?.mount($('#callSharedScreen').closest('.call-broadcast'));});
 setInterval(()=>void refreshReceiverHealth(),2000);
 // Estatísticas locais de publicação (somente leitura): ajudam a distinguir CPU e rede
 // sem enviar telemetria externa e sem mexer nas configurações do LiveKit Cloud.

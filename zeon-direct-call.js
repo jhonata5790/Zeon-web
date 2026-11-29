@@ -57,6 +57,14 @@ function nextScreenCeiling(state,ceiling,sample,reserve=160000){
  else if(good>=3)target=Math.min(ceiling,budget,Math.max(current+100000,Math.round(current*1.2)));
  return {target,good:target!==current?0:Math.min(3,good),bad:target!==current?0:Math.min(2,bad),missing:0};
 }
+function diagnosticNetwork(report,stat){
+ const transport=stat?.transportId&&report.get(stat.transportId);
+ const pair=transport?.selectedCandidatePairId&&report.get(transport.selectedCandidatePairId);
+ const codec=stat?.codecId&&report.get(stat.codecId);
+ const remote=stat?.remoteId&&report.get(stat.remoteId);
+ return {mimeType:codec?.mimeType||stat?.mimeType||null,rtt:pair?.currentRoundTripTime,
+  available:pair?.availableOutgoingBitrate,remoteLoss:remote?.fractionLost,remoteRtt:remote?.roundTripTime};
+}
 function publication(media,source,senders,receiver){
  const attached=new Set();let pendingReceiverStats=null;
  const track={kind:media.kind,mediaStreamTrack:media,attach(el){
@@ -78,8 +86,7 @@ function publication(media,source,senders,receiver){
    const candidates=matched.length?matched:inbound.filter(s=>!s.trackIdentifier);
    const stat=candidates.sort((a,b)=>(b.bytesReceived||0)-(a.bytesReceived||0))[0];
    if(!stat)return null;
-   const codec=stat.codecId?report.get(stat.codecId):null;
-   return {...stat,mimeType:codec?.mimeType||stat.mimeType||null};
+   return {...stat,...diagnosticNetwork(report,stat)};
   }).catch(()=>null).finally(()=>{pendingReceiverStats=null;});
   return pendingReceiverStats;
  }};
@@ -142,6 +149,34 @@ class Room{
   await Promise.all([...this.peers.values()].map(p=>p.transceivers[sources.indexOf(source)].sender.replaceTrack(null).catch(()=>{})));
   if(stop)try{pub.track.mediaStreamTrack.stop();}catch{}
   this.signal({type:'state',sources:[...this.media.keys()]});this.emit(RoomEvent.LocalTrackUnpublished,pub,this.localParticipant);
+ }
+ async screenDiagnostics(track){
+  if(this.closed||!track)return null;
+  const local=this.localParticipant?.getTrackPublication(Source.ScreenShare)?.track===track;
+  if(!local){
+   if(![...this.remoteParticipants.values()].some(p=>p.getTrackPublication(Source.ScreenShare)?.track===track))return null;
+   return {mode:'receive',rows:[{key:'remote',stat:await track.getReceiverStats?.()}]};
+  }
+  const media=track.mediaStreamTrack,options=this.screenEncoding;
+  const capture=media.getSettings?.()||{};
+  const peers=[...this.peers.values()];
+  const rows=await Promise.all(peers.map(async peer=>{
+   const sender=peer.transceivers[sources.indexOf(Source.ScreenShare)]?.sender;
+   let stat=null;
+   try{
+    if(sender?.track===media){
+     const report=await sender.getStats(),items=[];
+     report.forEach(s=>{if(s.type==='outbound-rtp'&&(s.kind||s.mediaType)==='video'&&!s.isRemote)items.push(s);});
+     const chosen=items.sort((a,b)=>(b.bytesSent||0)-(a.bytesSent||0))[0];
+     if(chosen)stat={...chosen,...diagnosticNetwork(report,chosen)};
+    }
+   }catch{}
+   const session=peer.screenAdapt;
+   return {key:peer.id,stat,ceiling:session?.configured&&session.media===media?session.state.target:null};
+  }));
+  if(this.closed||this.media.get(Source.ScreenShare)!==media)return null;
+  return {mode:'send',capture:{width:capture.width,height:capture.height,frameRate:capture.frameRate},requested:options,
+   rows:rows.filter(row=>this.peers.has(row.key))};
  }
  screenSession(peer){
   const media=this.media.get(Source.ScreenShare),options=this.screenEncoding,sender=peer.transceivers[sources.indexOf(Source.ScreenShare)]?.sender;
