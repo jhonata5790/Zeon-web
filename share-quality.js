@@ -28,6 +28,14 @@
       }
     };
   }
+  function transmissionOptions(raw) {
+    const pref=normalizeShareSettings(raw),resolution=PROFILES[pref.shareResolution],fps=pref.shareFps;
+    const base=resolution.height<=480?1600000:resolution.height<=720?2500000:resolution.height<=1080?4000000:6000000;
+    return {
+      capture:{resolution:{...resolution,frameRate:fps},contentHint:'motion'},
+      encoding:{degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate:Math.round(base*(fps===60?1.5:fps===15?0.7:1))}}
+    };
+  }
   function requestedLabel(raw) {
     const pref = normalizeShareSettings(raw);
     const { width, height } = PROFILES[pref.shareResolution];
@@ -41,7 +49,7 @@
       (f > 0 ? ` · taxa configurada: ${Math.round(f)} FPS` : '') +
       ' (não é uma medição de FPS efetivos).';
   }
-  const api = Object.freeze({ PROFILES, FPS_OPTIONS, normalizeShareSettings, captureConstraints, requestedLabel, capturedLabel });
+  const api = Object.freeze({ PROFILES, FPS_OPTIONS, normalizeShareSettings, captureConstraints, transmissionOptions, requestedLabel, capturedLabel });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.ConsivoShareQuality = api;
 })(typeof window !== 'undefined' ? window : null);
