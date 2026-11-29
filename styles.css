@@ -689,3 +689,15 @@
 .receiver-buffer-toggle[hidden]{display:none;}
 .receiver-buffer-toggle[aria-pressed="true"]{border-color:#a78bfa;color:#d7c9ff;}
 .receiver-buffer-toggle:focus-visible{outline:2px solid #a78bfa;outline-offset:2px;}
+
+/* W3 — on-demand DeepScan panel; stays inside the fullscreen media host. */
+.call-broadcast .zeon-deepscan-toggle{position:absolute;top:12px;left:12px;z-index:6;padding:7px 10px;border:1px solid #9188bf;border-radius:9px;background:#101323e6;color:#f5f3ff;font:inherit;font-size:12px;cursor:pointer;}
+.zeon-deepscan-panel{position:absolute;top:48px;left:12px;z-index:8;width:min(365px,calc(100% - 24px));max-height:calc(100% - 64px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:10px;border:1px solid #9188bf;border-radius:10px;background:#101323f5;color:#f5f3ff;box-shadow:0 8px 24px #0007;}
+.zeon-deepscan-panel[hidden]{display:none;}
+.zeon-deepscan-header{display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:sticky;top:0;background:#101323;padding:3px 0 8px;}
+.zeon-deepscan-header strong{flex:1;color:#c4b5fd;font-size:12px;}
+.zeon-deepscan-header button{font:inherit;font-size:11px;padding:5px 8px;background:#34304e;color:#fff;border:1px solid #77708f;border-radius:6px;cursor:pointer;}
+.zeon-deepscan-header button:disabled{opacity:.5;cursor:default;}
+.zeon-deepscan-report{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.5 ui-monospace,Consolas,monospace;user-select:text;}
+.zeon-deepscan-status{display:block;margin-top:8px;color:#c7c4d7;font-size:11px;}
+.zeon-deepscan-toggle:focus-visible,.zeon-deepscan-header button:focus-visible{outline:2px solid #a78bfa;outline-offset:2px;}
