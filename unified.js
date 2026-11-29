@@ -271,7 +271,7 @@ function renderDock(){const active=!!S.room;$('#callDock').hidden=!active;
  if(!active){$('#callDock').replaceChildren();return;}
  const p=S.room.localParticipant,peers=[...(S.room.peers?.values?.()||[])];
  const recovering=peers.filter(peer=>['interrupted','recovering'].includes(peer.recoveryState)).length,failed=peers.filter(peer=>peer.recoveryState==='exhausted').length;
- const label=recovering?'Recuperando '+recovering+' conexão(ões)…':failed?'Conexão parcial · '+failed+' indisponível(is)':'Conectado à chamada';
+ const label=S.room.signalState==='reconnecting'?'Reconectando ao servidor…':recovering?'Recuperando '+recovering+' conexão(ões)…':failed?'Conexão parcial · '+failed+' indisponível(is)':'Conectado à chamada';
  $('#callDock').innerHTML=`<div class="call-state"><span class="call-indicator">◖))</span><div><strong>${escape(label)}</strong><small>${escape(joinedChannel()?.name||'Canal de voz')}</small></div></div><div class="call-buttons"><button class="dock-button ${p.isMicrophoneEnabled?'purple':'off'}" data-action="mic" aria-label="Microfone">${icon(p.isMicrophoneEnabled?'microphone':'microphone-off')}</button><button class="dock-button ${p.isCameraEnabled?'purple':''}" data-action="camera" aria-label="Câmera">${icon(p.isCameraEnabled?'camera':'camera-off')}</button><button class="dock-button ${isSharingScreen()?'sharing':''}" data-action="share" aria-label="Transmissão">${icon('share')}</button>${window.desktop?.isWeb?'':`<button class="dock-button purple" data-action="floating" title="Janela flutuante" aria-label="Janela flutuante">${icon('floating')}</button>`}<button class="dock-button end" data-action="leave" aria-label="Sair da chamada">${icon('leave')}</button></div>`;
 }
 function drawMessages(root,records=[]){if(!root)return;const wasBottom=root.scrollTop+root.clientHeight>=root.scrollHeight-100;
@@ -306,6 +306,7 @@ async function joinVoice(c){if(!LK())throw Error('Motor WebRTC direto indisponí
 }
 function setupRoom(room,lib){const update=()=>{if(S.room===room){renderWorkspace();renderDock();syncFloat();}};
  room.on('PeerRecovery',()=>{if(S.room===room)renderDock();});
+ room.on('SignalRecovery',()=>{if(S.room===room)renderDock();});
  for(const name of ['ParticipantConnected','ParticipantDisconnected','TrackSubscribed','TrackUnsubscribed','TrackPublished','TrackUnpublished','LocalTrackPublished','LocalTrackUnpublished','TrackMuted','TrackUnmuted','ActiveSpeakersChanged']){
  const ev=lib.RoomEvent[name];if(ev)room.on(ev,update);}
  room.on(lib.RoomEvent.TrackSubscribed,(t,pub,person)=>{if(t.kind===lib.Track.Kind.Audio){const el=t.attach();el.autoplay=true;el.dataset.remoteAudio='1';el.dataset.personId=person?.identity||'';el.dataset.audioSource=pub?.source===lib.Track.Source.ScreenShareAudio?'screen-share':'microphone';if(prefs.speakerId)el.setSinkId?.(prefs.speakerId).catch?.(()=>{});$('#remoteAudio')?.append(el);applyPersonAudioLevels();}});

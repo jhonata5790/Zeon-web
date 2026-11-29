@@ -43,7 +43,7 @@
       const text=await response.text();let data;
       try{data=text?JSON.parse(text):null;}catch{data=text;}
       if(!response.ok){
-        if(response.status===401&&authorize)throw Error('Sessão inválida ou expirada. Entre novamente.');
+        if(response.status===401&&authorize)throw Object.assign(Error('Sessão inválida ou expirada. Entre novamente.'),{permanent:true});
         throw Error(String(data?.message||data?.msg||data?.error_description||data?.error||'HTTP '+response.status).slice(0,250));
       }
       return data;
@@ -54,7 +54,7 @@
     } finally {clearTimeout(timer);}
   }
   async function ensureSession() {
-    if(!session?.refresh_token)throw Error('Faça login para continuar.');
+    if(!session?.refresh_token)throw Object.assign(Error('Faça login para continuar.'),{permanent:true});
     if(session.access_token&&session.expires_at>Date.now()+60000)return;
     if(!refreshPromise){
       refreshPromise=(async()=>{
@@ -191,7 +191,7 @@
     if(command==='p2pSession'){
       const id=requireUUID(arg.channelId,'Canal');await ensureSession();
       const found=await request('/rest/v1/channels?select=id&type=eq.voice&id=eq.'+encodeURIComponent(id),{authorize:true});
-      if(!found?.length)throw Error('Você não tem acesso a este canal de voz.');
+      if(!found?.length)throw Object.assign(Error('Você não tem acesso a este canal de voz.'),{permanent:true});
       return {url:config.url,key:config.key,accessToken:session.access_token,userId:session.user.id};
     }
     if(command==='profileMine'){
