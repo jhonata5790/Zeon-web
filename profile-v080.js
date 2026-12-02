@@ -385,7 +385,7 @@
     if(!/^[a-z0-9_]{3,24}$/.test(input.handle)){note('@: use 3 a 24 letras, números ou _.',true);return;}
     if(input.bio.length>180){note('Biografia: até 180 caracteres.',true);return;}
     saving=true;saveButton();note('Salvando…');
-    try{const checked=await api('profileHandleCheck',{handle:input.handle});if(!checked.available)throw Error('Este @ já está em uso.');
+    try{const latest=await api('profileRead',{userId:myId});if(!latest?.profile||snap(norm(latest.profile))!==baseline)throw Error('O perfil mudou em outro dispositivo. Reabra o perfil antes de salvar.');const checked=await api('profileHandleCheck',{handle:input.handle});if(!checked.available)throw Error('Este @ já está em uso.');
       for(const kind of ['avatar','banner'])if(draft[kind+'File']){const f=draft[kind+'File'];const uploaded=await api('profileUpload',{kind,mime:f.type,base64:await b64(f)});input[kind+'_path']=uploaded.path;}
       const r=await api('profileSave',{display_name:input.display_name,handle:input.handle,bio:input.bio,
         avatar_path:input.avatar_path,banner_path:input.banner_path,accent_color:input.accent_color,
@@ -409,7 +409,7 @@
       $('#cv-onboarding')?.remove();onboarding=false;$('#footerName')&&( $('#footerName').textContent=me.display_name );
       await showPage(myId);
     }catch(err){$('#cv-first-error').textContent=err?.message||'Erro ao criar perfil.';}finally{if(btn.isConnected)btn.disabled=false;}}
-  async function inspect(){if(!$('#authGate')?.hidden){if(pageId)closePage(true);closeQuick();$('#cv-onboarding')?.remove();onboarding=false;sessionFor=null;return;}
+  async function inspect(){if(!$('#authGate')?.hidden){if(pageId)closePage(true);closeQuick();$('#cv-onboarding')?.remove();onboarding=false;sessionFor=null;myId=null;me=null;return;}
     if(sessionLoading)return;sessionLoading=true;
     try{const s=await api('status');if(!s?.loggedIn||!s?.userId||sessionFor===s.userId)return;myId=s.userId;
       const r=await api('profileMine');me=r?.profile?norm(r.profile):null;mediaBase=r?.mediaBase||mediaBase;sessionFor=myId;
