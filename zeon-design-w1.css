@@ -85,3 +85,11 @@
 .cv-banner .zd-shared-profile-border{z-index:2}
 .cv-banner :is(.zw-pill,.cv-banner-label,.cv-banner-edit){z-index:3}
 .zd-fx-copy{z-index:3}
+
+/* S2: public text appearance, with the same font identifiers as Windows. */
+.zw-headline{color:var(--zd-muted,#bcb0cd);font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+:is(.zw-feature,.zw-fx-text,.cv-note-body)[data-zw-font="modern"]{font-family:system-ui,sans-serif}
+:is(.zw-feature,.zw-fx-text,.cv-note-body)[data-zw-font="serif"]{font-family:Georgia,'Times New Roman',serif}
+:is(.zw-feature,.zw-fx-text,.cv-note-body)[data-zw-font="mono"]{font-family:Consolas,'Courier New',monospace}
+:is(.zw-feature,.zw-fx-text,.cv-note-body)[data-zw-font="soft"]{font-family:'Trebuchet MS',system-ui,sans-serif}
+:is(.zw-feature,.zw-fx-text,.cv-note-body)[data-zw-font="display"]{font-family:Impact,'Arial Black',system-ui,sans-serif}
