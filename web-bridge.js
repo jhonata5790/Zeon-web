@@ -192,6 +192,7 @@
         body:{channel_id:id,author_id:session.user.id,author_name:clean(session.user?.email?.split('@')[0]||'Participante',30),body},
         headers:{Prefer:'return=minimal'}});
     }
+    if(command==='callContinuity')return window.ZeonCallContinuity.run(arg,request,settingsScope);
     if(command==='social')return window.ZeonSocialCore.run(arg,request,settingsScope);
     if(command==='syncTicket'){
       const expected=settingsScope();if(!expected||arg.scope!==expected)throw Error('A conta mudou.');
