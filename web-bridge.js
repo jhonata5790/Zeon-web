@@ -192,6 +192,11 @@
         body:{channel_id:id,author_id:session.user.id,author_name:clean(session.user?.email?.split('@')[0]||'Participante',30),body},
         headers:{Prefer:'return=minimal'}});
     }
+    if(command==='syncTicket'){
+      const expected=settingsScope();if(!expected||arg.scope!==expected)throw Error('A conta mudou.');
+      await ensureSession();if(settingsScope()!==expected)throw Error('A conta mudou.');
+      return {scope:expected,url:config.url,key:config.key,accessToken:session.access_token,userId:session.user.id};
+    }
     if(command==='p2pSession'){
       const id=requireUUID(arg.channelId,'Canal');await ensureSession();
       const found=await request('/rest/v1/channels?select=id&type=eq.voice&id=eq.'+encodeURIComponent(id),{authorize:true});
