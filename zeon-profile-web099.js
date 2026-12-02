@@ -336,6 +336,6 @@
  new MutationObserver(m=>{if(m.some(x=>x.type==='childList'))queue();}).observe(document.body,{childList:true,subtree:true});
  const gate=$('#authGate');if(gate)new MutationObserver(()=>void session()).observe(gate,{attributes:true,attributeFilter:['hidden']});
  function refreshVisible(){if(document.hidden||savingLook||lastEdit||!currentProfileId||!page())return;loadShared(currentProfileId,isOwn(page()));}
- window.addEventListener('focus',refreshVisible);document.addEventListener('visibilitychange',refreshVisible);setInterval(refreshVisible,15000);
+ window.addEventListener('zeon:profile-invalidated',refreshVisible);window.addEventListener('focus',refreshVisible);document.addEventListener('visibilitychange',refreshVisible);setInterval(refreshVisible,15000);
  void session();queue();
 })();
