@@ -483,6 +483,6 @@
   }
   async function refreshCloudProfile(){if(!pageId||!openProfile){await refreshOwnIdentity();return;}if(syncBusy||document.hidden||editing||saving||!myId||!pageId||!$('#authGate')?.hidden||!openProfile)return;const target=pageId;syncBusy=true;
     try{const r=await api('profileRead',{userId:target});if(pageId!==target||editing||saving||!r?.profile)return;const next=norm(r.profile),changed=snap(next)!==snap(openProfile);mediaBase=r.mediaBase||mediaBase;if(target===myId){me=next;const n=$('#footerName');if(n)n.textContent=me.display_name;}if(changed){openProfile=next;renderPage($('#cv-page .cv-profile-scroll')?.scrollTop||0);}}catch(err){console.warn('[Zeon Sync]',err?.message||err);}finally{syncBusy=false;}}
-  window.addEventListener('focus',refreshCloudProfile);document.addEventListener('visibilitychange',refreshCloudProfile);setInterval(refreshCloudProfile,15000);
+  window.addEventListener('zeon:profile-invalidated',refreshCloudProfile);window.addEventListener('focus',refreshCloudProfile);document.addEventListener('visibilitychange',refreshCloudProfile);setInterval(refreshCloudProfile,15000);
   void inspect();window.ConsivoProfile={openOwn:()=>showPage(myId),openById:showPage,close:closePage,displayName:()=>me?.display_name||null};
 })();
