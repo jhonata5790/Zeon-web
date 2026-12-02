@@ -12,7 +12,7 @@
   root.id='zeon-mobile-root';
   root.hidden=true;
   root.innerHTML='<section class="zm-home" aria-label="Início do Zeon Mobile">'+
-    '<header class="zm-brand"><div class="zm-brand-identity"><div class="zm-logo" aria-hidden="true">Z</div>'+
+    '<header class="zm-brand"><div class="zm-brand-identity"><div class="zm-logo" aria-hidden="true"><svg class="zd-brand" viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M4 7h30L15 23h17l-7 10H5l16-17H4z"/><path fill="currentColor" opacity=".5" d="m32 23 4-4v14h-7z"/></svg></div>'+
     '<div><strong>Zeon</strong><small>Seu espaço para conversar</small></div></div>'+
     '<button class="zm-new" type="button" id="zmNew" aria-label="Criar"><span class="zm-add-icon"></span></button></header>'+
     '<div class="zm-heading"><div><span class="zm-eyebrow">ZEON WEB</span>'+
