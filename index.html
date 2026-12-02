@@ -34,6 +34,7 @@
   <script src="zeon-energy-arcs.js" defer></script>
    <script src="zeon-mystic-surface.js" defer></script>
   <script src="zeon-profile-web099.js" defer></script>
+  <link rel="stylesheet" href="zeon-design/theme.css" />
   <link rel="stylesheet" href="zeon-design-w1.css" />
   <script src="zeon-design/fx-engine.js" defer></script>
   <script src="zeon-design-w1.js" defer></script>
@@ -43,14 +44,15 @@
 <body>
   <div class="app-shell">
     <aside class="guild-rail" aria-label="Grupos">
-      <div class="logo" title="Zeon" aria-label="Zeon"><span class="zeon-brand-mark" aria-hidden="true">Z</span></div>
+      <div class="logo" title="Zeon" aria-label="Zeon"><svg class="zd-brand" viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M4 7h30L15 23h17l-7 10H5l16-17H4z"/><path fill="currentColor" opacity=".5" d="m32 23 4-4v14h-7z"/></svg></div>
       <div class="rail-divider"></div>
-      <button id="dmHomeButton" class="dm-rail-button" data-dm-action="home" type="button" aria-label="Mensagens privadas" title="Mensagens privadas">✉</button>
+      <button id="dmHomeButton" class="dm-rail-button" data-dm-action="home" type="button" aria-label="Mensagens privadas" title="Mensagens privadas"><svg class="zd-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 3v-3H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z"/><path d="M7.5 10h9m-9 3.5h5"/></svg></button>
       <div class="rail-divider"></div>
       <nav id="groupRail" class="group-rail"></nav>
-      <button class="rail-add" data-action="new-group" title="Criar grupo" aria-label="Criar grupo">+</button>
+      <button class="rail-add" data-action="new-group" title="Criar grupo" aria-label="Criar grupo"><svg class="zd-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
       <button class="group-join" data-action="join-group" title="Entrar por convite" aria-label="Entrar por convite">↗</button><div class="rail-spacer"></div>
-      <button class="rail-settings" data-action="settings" title="Configurações" aria-label="Configurações">⚙</button>
+      <button type="button" id="zdOpen" title="Aparência e efeitos" aria-label="Aparência e efeitos"><svg class="zd-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z"/></svg></button>
+      <button class="rail-settings" data-action="settings" title="Configurações" aria-label="Configurações"><svg class="zd-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-.7 2.3-2 .9L5 5.5l-2 3.4 1.7 1.7v2.8L3 15.1l2 3.4 2.3-.7 2 .9L10 21h4l.7-2.3 2-.9 2.3.7 2-3.4-1.7-1.7v-2.8L21 8.9l-2-3.4-2.3.7-2-.9L14 3z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
     </aside>
     <aside class="channel-sidebar">
       <header class="sidebar-header">
@@ -76,7 +78,7 @@
           <span class="divider-dot">/</span>
           <span class="crumb-muted" id="channelKind">Texto</span>
         </div>
-        <div class="top-actions"><button type="button" id="zdOpen" title="Aparência e efeitos" aria-label="Aparência e efeitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z"/></svg></button><button type="button" id="signOutBtn" class="small-button" title="Sair da conta">Sair</button>
+        <div class="top-actions"><button type="button" id="signOutBtn" class="small-button" title="Sair da conta">Sair</button>
           <span class="status-pill" id="netStatus"><span class="pulse-dot"></span> Conectando...</span>
           <button id="inviteButton" class="small-button" data-action="invite-message">✉ Chamar por mensagem</button>
           <button id="callChatToggle" class="small-button" data-action="toggle-call-chat" aria-pressed="false">☰ Chat da call</button>
@@ -205,7 +207,7 @@
 
 <div id="authGate" class="auth-gate" role="region" aria-label="Acesso ao Zeon">
   <section class="auth-panel">
-    <div class="auth-logo zeon-login-mark" aria-hidden="true">Z</div>
+    <div class="auth-logo zeon-login-mark" aria-hidden="true"><svg class="zd-brand" viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M4 7h30L15 23h17l-7 10H5l16-17H4z"/><path fill="currentColor" opacity=".5" d="m32 23 4-4v14h-7z"/></svg></div>
     <div id="loadingScreen"><h2>Zeon</h2><p>Conectando à sua conta...</p></div>
     <div id="setupScreen" hidden><h2>Configurar Zeon</h2><p>Use a URL e a chave pública de seu projeto Supabase. Nunca use service_role.</p>
       <form id="setupForm"><label for="projectUrl">URL do projeto</label><input id="projectUrl" type="url" required placeholder="https://xxxx.supabase.co"/>
