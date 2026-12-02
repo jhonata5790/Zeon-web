@@ -8,17 +8,19 @@
   const uidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const clean=(s,max=100)=>String(s||'').trim().slice(0,max);
   const uuid=s=>uidPattern.test(String(s||''));
-  let config=null,session=null,refreshPromise=null;
+  let config=null,session=null,refreshPromise=null,generation=0,authQueue=Promise.resolve();
 
   function validateConfig(raw) {
     const url=String(raw?.url||'').trim().replace(/\/+$/,'');
     const key=String(raw?.key||'').trim();
     if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url))throw Error('Informe a URL HTTPS do seu projeto Supabase.');
     if(!/^sb_publishable_[a-z0-9_-]+$/i.test(key)&&!/^[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+$/i.test(key))throw Error('Use somente a chave pública (publishable ou anon).');
+    if(!key.startsWith('sb_publishable_')){let role;try{role=JSON.parse(atob(key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role;}catch{}if(role!=='anon')throw Error('Use somente a chave pública anon ou publishable.');}
     return {url,key};
   }
   function loadSaved(key){try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}}
-  function saveSession(next){session=next;try{if(next)localStorage.setItem(SESSION_KEY,JSON.stringify(next));else localStorage.removeItem(SESSION_KEY);}catch{}}
+  function saveSession(next){session=next?{...next,projectUrl:config?.url}:null;try{if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));else localStorage.removeItem(SESSION_KEY);}catch{}}
+  function resetSession(){generation++;refreshPromise=null;saveSession(null);}
   const ready=(async()=>{
     try{const raw=loadSaved(CONFIG_KEY);if(raw)config=validateConfig(raw);}catch{}
     if(!config){
@@ -26,12 +28,14 @@
         if(response.ok)config=validateConfig(await response.json());
       }catch{}
     }
-    try{const raw=loadSaved(SESSION_KEY);if(raw?.access_token&&raw?.refresh_token)session=raw;}catch{}
+    try{const raw=loadSaved(SESSION_KEY);if(raw?.access_token&&raw?.refresh_token&&raw.projectUrl===config?.url)session=raw;else if(raw)saveSession(null);}catch{}
   })();
 
   async function request(route,{method='GET',body=null,authorize=false,headers={},rawBody=null,timeout=15000,expectedScope=null}={}) {
     if(!config)throw Error('Configure o projeto Supabase para continuar.');
+    const before=generation;
     if(authorize)await ensureSession();
+    if(before!==generation)throw Error('A sessão mudou. Repita a operação.');
     if(expectedScope!==null&&settingsScope()!==expectedScope)throw Error('A conta mudou.');
     const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),timeout);
     try {
@@ -41,7 +45,7 @@
           ...(authorize?{Authorization:'Bearer '+session.access_token}:{}),...headers},
         body:rawBody??(body===null?undefined:JSON.stringify(body))
       });
-      const text=await response.text();let data;
+      const text=await response.text();if(before!==generation)throw Error('A sessão mudou. Repita a operação.');let data;
       try{data=text?JSON.parse(text):null;}catch{data=text;}
       if(!response.ok){
         if(response.status===401&&authorize)throw Error('Sessão inválida ou expirada. Entre novamente.');
@@ -54,23 +58,18 @@
       throw error;
     } finally {clearTimeout(timer);}
   }
-  async function ensureSession() {
+  async function ensureSession(){
     if(!session?.refresh_token)throw Error('Faça login para continuar.');
     if(session.access_token&&session.expires_at>Date.now()+60000)return;
-    if(!refreshPromise){
-      refreshPromise=(async()=>{
-        try {
-          const data=await request('/auth/v1/token?grant_type=refresh_token',{
-            method:'POST',body:{refresh_token:session.refresh_token}
-          });
-          if(!data?.access_token)throw Error('Sua sessão expirou. Entre novamente.');
-          saveSession({...session,access_token:data.access_token,
-            refresh_token:data.refresh_token||session.refresh_token,
-            expires_at:Date.now()+(data.expires_in||3600)*1000,user:data.user||session.user});
-        }catch(err){saveSession(null);throw err;}
-      })().finally(()=>{refreshPromise=null;});
-    }
-    return refreshPromise;
+    if(refreshPromise)return refreshPromise;
+    const before=generation,old=session;
+    const pending=(async()=>{try{
+      const data=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:old.refresh_token}});
+      if(before!==generation)throw Error('A sessão mudou.');
+      if(!data?.access_token)throw Error('Sua sessão expirou. Entre novamente.');
+      saveSession({...old,access_token:data.access_token,refresh_token:data.refresh_token||old.refresh_token,expires_at:Date.now()+(data.expires_in||3600)*1000,user:data.user||old.user});
+    }catch(e){if(before===generation)resetSession();throw e;}})();
+    refreshPromise=pending;try{await pending;}finally{if(refreshPromise===pending)refreshPromise=null;}
   }
   function settingsScope(){return config?.url&&session?.user?.id?config.url+'|'+session.user.id:'';}
   function publicSession(){return {settingsScope:settingsScope(),loggedIn:!!session?.access_token,configured:!!config,
@@ -136,26 +135,26 @@
     return {path};
   }
   async function invoke(command,arg={}) {
-    if(window.ZeonDMApi?.supports(command))return window.ZeonDMApi.run(command,arg,{request,session:{ensure:ensureSession,userId:()=>session?.user?.id,scope:settingsScope}});
     await ready;
+    if(window.ZeonDMApi?.supports(command))return window.ZeonDMApi.run(command,arg,{request,session:{ensure:ensureSession,userId:()=>session?.user?.id,scope:settingsScope}});
     if(command==='status'){
       if(session?.refresh_token){try{await ensureSession();}catch{}}
       return publicSession();
     }
     if(command==='configure'){
-      config=validateConfig(arg);localStorage.setItem(CONFIG_KEY,JSON.stringify(config));saveSession(null);return publicSession();
+      config=validateConfig(arg);localStorage.setItem(CONFIG_KEY,JSON.stringify(config));resetSession();return publicSession();
     }
     if(command==='signIn'||command==='signUp'){
       const email=clean(arg.email,254),password=String(arg.password||'');
       if(!/^\S+@\S+\.\S+$/.test(email)||password.length<8||password.length>128)throw Error('Informe email válido e senha de 8 a 128 caracteres.');
       const data=await request(command==='signIn'?'/auth/v1/token?grant_type=password':'/auth/v1/signup',{method:'POST',body:{email,password}});
-      if(data?.access_token)saveSession({access_token:data.access_token,refresh_token:data.refresh_token,
-        expires_at:Date.now()+(data.expires_in||3600)*1000,user:data.user});
+      if(data?.access_token){resetSession();saveSession({access_token:data.access_token,refresh_token:data.refresh_token,
+        expires_at:Date.now()+(data.expires_in||3600)*1000,user:data.user});}
       return {pendingConfirmation:!data?.access_token,...publicSession()};
     }
     if(command==='signOut'){
       if(session?.access_token)try{await request('/auth/v1/logout',{method:'POST',authorize:true});}catch{}
-      saveSession(null);return publicSession();
+      resetSession();return publicSession();
     }
     if(command==='groups')return request('/rest/v1/groups?select=id,name,invite_code,owner_id&order=created_at.asc',{authorize:true});
     if(command==='createGroup'){
@@ -251,10 +250,11 @@
     if(command==='profileUpload')return uploadProfileImage(arg);
     throw Error('Operação indisponível na versão web.');
   }
+  function onlineInvoke(command,arg){if(['configure','signIn','signUp','signOut'].includes(command)){const op=authQueue.then(()=>invoke(command,arg));authQueue=op.catch(()=>{});return op;}return invoke(command,arg);}
   const unsupported=()=>{};
   const desktop=Object.freeze({
     isWeb:true,isDesktop:false,
-    onlineInvoke:invoke,
+    onlineInvoke,
     isDebugEnabled:async()=>false,
     ensureMediaPermission:async()=>({granted:!!navigator.mediaDevices&&window.isSecureContext}),
     offerWindowsMediaSettings:async()=>false,
