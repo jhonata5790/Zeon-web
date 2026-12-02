@@ -49,7 +49,7 @@
    const h=await r.receptionHealth(p,'screen_share');
    if(version!==epoch||room!==r||identity!==p||track!==t)return;
    if(!h){last={status:'waiting'};return;}
-   const at=now(),dt=old?at-old.at:0,q=playback(),p=present.sample(),displayDt=displayAt===null?0:at-displayAt;displayAt=at;const presentedFps=!document.hidden&&p.available&&displayDt>0&&displayDt<=2500?p.presented*1000/displayDt:null;
+   const at=now(),dt=old?at-old.at:0,q=playback(),frameSample=present.sample(),displayDt=displayAt===null?0:at-displayAt;displayAt=at;const presentedFps=!document.hidden&&frameSample.available&&displayDt>0&&displayDt<=2500?frameSample.presented*1000/displayDt:null;
    const bytes=n(h.bytesReceived),decoded=n(h.framesDecoded),received=n(h.framesReceived);
    const packets=n(h.packetsReceived),lost=n(h.packetsLost),receiverDropped=n(h.framesDropped),freezes=n(h.freezeCount),freezeSeconds=n(h.totalFreezesDuration);
    const b=change(bytes,old?.bytes),df=change(decoded,old?.decoded);
@@ -60,7 +60,7 @@
    const row={second:seconds,status:h.trackState==='live'?'ready':'waiting',
     bitrateMbps:b!==null&&dt>0?+(8*b/dt/1000).toFixed(3):null,
     receivedFps:perSecond(received,old?.received),decodedFps:perSecond(decoded,old?.decoded),
-    presentedFps,displayedFps:presentedFps??(q.shown!==null&&q.dropped!==null&&old?.shown!==null&&old?.dropped!==null?perSecond(q.shown-q.dropped,old?.shown-old?.dropped):null),missedFrameCallbacks:p.available?p.missed:null,droppedFps:perSecond(q.dropped,old?.dropped),
+    presentedFps,displayedFps:presentedFps??(q.shown!==null&&q.dropped!==null&&old?.shown!==null&&old?.dropped!==null?perSecond(q.shown-q.dropped,old?.shown-old?.dropped):null),missedFrameCallbacks:frameSample.available?frameSample.missed:null,droppedFps:perSecond(q.dropped,old?.dropped),
     width:n(h.frameWidth)??n(video?.videoWidth),height:n(h.frameHeight)??n(video?.videoHeight),
     lossPct:lp!==null&&rp!==null&&lp+rp>0?100*lp/(lp+rp):null,
     jitterMs:n(h.jitter)===null?null:1000*h.jitter,
