@@ -76,9 +76,6 @@ body {min-width:0!important;min-height:0!important;overflow:hidden;}
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important;}
 }
 
-/* Marca provisória enquanto a identidade visual final não é definida. */
-.guild-rail .logo{background:#0d0c18;border:1px solid #6e55aa;box-shadow:inset 0 0 0 2px #ffffff07;}
-.guild-rail .zeon-brand-mark{font-weight:900;font-size:31px;letter-spacing:-3px;line-height:1;background:linear-gradient(140deg,#dbd1ff,#8662e9);color:transparent;background-clip:text;}
-@media(max-width:740px){.guild-rail .zeon-brand-mark{font-size:27px;}}
 
-.zeon-login-mark{display:grid;place-items:center;border:1px solid #7154a4;background:#19122b;color:#d9c4ff;font-weight:900;font-size:43px;letter-spacing:-4px;box-shadow:0 8px 32px #8e61ef28;}
+/* Authentication mark uses the shared SVG. */
+.zeon-login-mark{display:grid;place-items:center;border:1px solid #7154a4;background:#19122b;color:#d9c4ff;box-shadow:0 8px 32px #8e61ef28;}
