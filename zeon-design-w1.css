@@ -80,3 +80,8 @@
 [data-sync-fx-panel] legend{color:var(--zd-accent);font-weight:600}
 [data-sync-fx-panel] :is(input[type=color],input[type=number]){width:100%;min-width:0;color:var(--zd-text);background:var(--zd-main);border:1px solid var(--zd-line);border-radius:7px;padding:5px}
 @media(max-width:700px){[data-sync-fx-panel]{grid-template-columns:minmax(0,1fr)!important}}
+
+/* S2: shared engine uses separate finishing surface. */
+.cv-banner .zd-shared-profile-border{z-index:2}
+.cv-banner :is(.zw-pill,.cv-banner-label,.cv-banner-edit){z-index:3}
+.zd-fx-copy{z-index:3}
