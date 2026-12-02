@@ -303,11 +303,11 @@
   }
   async function showPage(id){if(!id)return;closeQuick();if(editing&&!closePage())return;pageId=id;editing=false;draft=null;activeCard=null;focusMenu=null;
     const h=host();if(!h)return;h.hidden=false;$('#workspace')?.setAttribute('aria-hidden','true');h.innerHTML='<div class="cv-loading">Carregando perfil…</div>';
-    try{const r=id===myId?{profile:me,mediaBase}:await api('profileRead',{userId:id});if(pageId!==id)return;
+    try{const r=await api('profileRead',{userId:id});if(pageId!==id)return;if(id===myId)me=r?.profile?norm(r.profile):null;
       mediaBase=r?.mediaBase||mediaBase;openProfile=r?.profile?norm(r.profile):null;renderPage(0);}
     catch{h.innerHTML='<div class="cv-error">Não foi possível abrir o perfil.<button data-cv-action="back">Voltar</button></div>';}}
   async function showQuick(id,anchor){if(!isUuid(id))return;closeQuick();quickId=id;
-    try{const r=id===myId?{profile:me,mediaBase}:await api('profileRead',{userId:id});if(quickId!==id)return;
+    try{const r=await api('profileRead',{userId:id});if(quickId!==id)return;if(id===myId)me=r?.profile?norm(r.profile):null;
       mediaBase=r.mediaBase||mediaBase;const p=norm(r.profile||{...defaults,id,display_name:'Perfil não configurado'});
       const n=document.createElement('div');n.className='cv-quick';n.id='cv-quick';n.innerHTML=`<div class="cv-quick-banner"></div><div class="cv-quick-info">${avatar({...p,avatar_path:/\.gif$/i.test(p.avatar_path||'')?null:p.avatar_path,avatar_frame:'none',avatar_decoration:'none'},true)}<div><strong>${esc(p.display_name)}</strong><small>@${esc(p.handle)}</small></div></div><p>${esc(p.bio)}</p><button data-cv-action="full" data-id="${esc(id)}">Ver perfil</button>${id===myId?'':`<button data-cv-action="message" data-id="${esc(id)}">✉ Mensagem</button>`}`;
       root().append(n);const quickBanner=$('.cv-quick-banner',n);if(quickBanner){quickBanner.style.setProperty('--cv-a',p.accent_color);quickBanner.style.setProperty('--cv-b',p.secondary_color);}
@@ -471,5 +471,9 @@
     if(catalogAt!==null){catalogAt=null;renderPage();return;}if(focusMenu){closeFocus();renderPage();return;}if($('#cv-quick'))closeQuick();});
   window.addEventListener('resize',()=>{if(focusMenu)positionFocus();});
   const gate=$('#authGate');if(gate)new MutationObserver(()=>void inspect()).observe(gate,{attributes:true,attributeFilter:['hidden']});
+  let syncBusy=false;
+  async function refreshCloudProfile(){if(syncBusy||document.hidden||editing||saving||!myId||!pageId||!$('#authGate')?.hidden||!openProfile)return;const target=pageId;syncBusy=true;
+    try{const r=await api('profileRead',{userId:target});if(pageId!==target||editing||saving||!r?.profile)return;const next=norm(r.profile),changed=snap(next)!==snap(openProfile);mediaBase=r.mediaBase||mediaBase;if(target===myId){me=next;const n=$('#footerName');if(n)n.textContent=me.display_name;}if(changed){openProfile=next;renderPage($('#cv-page .cv-profile-scroll')?.scrollTop||0);}}catch(err){console.warn('[Zeon Sync]',err?.message||err);}finally{syncBusy=false;}}
+  window.addEventListener('focus',refreshCloudProfile);document.addEventListener('visibilitychange',refreshCloudProfile);setInterval(refreshCloudProfile,15000);
   void inspect();window.ConsivoProfile={openOwn:()=>showPage(myId),openById:showPage,close:closePage,displayName:()=>me?.display_name||null};
 })();
