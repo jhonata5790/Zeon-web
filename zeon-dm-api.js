@@ -62,7 +62,13 @@
       return request('/rest/v1/zeon_dm_messages',{method:'POST',authorize:true,body:{thread_id:id,author_id:mine,body:safeMessage(arg.text)},headers:{Prefer:'return=minimal'}});
     }
     if(command==='dmMarkRead'){
-      return request('/rest/v1/zeon_dm_reads?on_conflict=thread_id,user_id',{method:'POST',authorize:true,body:{thread_id:id,user_id:mine},headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
+      const seen=String(arg.seenAt||'');
+      if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(seen)||!Number.isFinite(Date.parse(seen)))throw Error('Marcador de leitura inválido.');
+      const route='/rest/v1/zeon_dm_reads?thread_id=eq.'+id+'&user_id=eq.'+mine;
+      await request('/rest/v1/zeon_dm_reads?on_conflict=thread_id,user_id',{method:'POST',authorize:true,body:{thread_id:id,user_id:mine,seen_at:seen},headers:{Prefer:'resolution=ignore-duplicates,return=minimal'}});
+      await request(route+'&seen_at=lt.'+encoded(seen),{method:'PATCH',authorize:true,body:{seen_at:seen},headers:{Prefer:'return=minimal'}});
+      const rows=await request(route+'&select=seen_at',{authorize:true});
+      return {seenAt:rows?.[0]?.seen_at||null};
     }
   }
   return {run,supports,requireUUID,searchHandle,safeMessage,pairs};
