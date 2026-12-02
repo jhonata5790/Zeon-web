@@ -4,10 +4,10 @@
 (() => {
  const $=(q,b=document)=>b.querySelector(q), $$=(q,b=document)=>Array.from(b.querySelectorAll(q));
  const layouts=['mosaic','classic','minimal'],themes=['default','fire-natural','fire-mystic','fx'],fx=['none','fire','bloom','ice','electric','magic'];
- const def=()=>({layout:'mosaic',theme:'default',intensity:65,nameFx:'none',nameFont:'default',feature:'',featureFx:'none',featureWord:'',notes:{},fx:window.ZeonProfileFXConfig.normalize(null)});
+ const def=()=>({layout:'mosaic',theme:'default',intensity:65,nameFx:'none',nameFont:'default',feature:'',headline:'',featureFont:'default',featureFx:'none',featureWord:'',notes:{},fx:window.ZeonProfileFXConfig.normalize(null)});
  const safe=(p)=>({layout:layouts.includes(p?.layout)?p.layout:'mosaic',theme:themes.includes(p?.theme)?p.theme:'default',
   intensity:Math.max(0,Math.min(100,Number(p?.intensity??65)||0)),nameFx:fx.includes(p?.nameFx)?p.nameFx:'none',
-  nameFont:['default','modern','serif','mono','soft','display'].includes(p?.nameFont)?p.nameFont:'default',feature:String(p?.feature||'').slice(0,180),
+  nameFont:['default','modern','serif','mono','soft','display'].includes(p?.nameFont)?p.nameFont:'default',feature:String(p?.feature||'').slice(0,180),headline:String(p?.headline||'').slice(0,90),featureFont:['default','modern','serif','mono','soft','display'].includes(p?.featureFont)?p.featureFont:'default',
   featureFx:fx.includes(p?.featureFx)?p.featureFx:'none',featureWord:String(p?.featureWord||'').slice(0,48),
   notes:p?.notes&&typeof p.notes==='object'&&!Array.isArray(p.notes)?p.notes:{},fx:window.ZeonProfileFXConfig.normalize(p?.fx)});
  let id='',data=def(),draft=null,draftRemote=undefined,lastEdit=false,frame=0,tick=0,queued=false;
@@ -20,7 +20,7 @@
   c.theme=themes.includes(p.theme)?p.theme:'default';c.fx=window.ZeonProfileFXConfig.normalize(p.fx);
   c.intensity=Math.max(0,Math.min(100,Number(p.themeIntensity??65)||0));
   c.nameFont=face(p.nameFont);c.nameFx=fx.includes(p.nameEffect)?p.nameEffect:'none';
-  c.feature=String(p.featureText||p.headline||'').slice(0,180);
+  c.feature=String(p.featureText||'').slice(0,180);c.headline=String(p.headline||'').slice(0,90);c.featureFont=face(p.featureFont);
   c.featureWord=String(mark?.text||'').slice(0,48);
   c.featureFx=fx.includes(mark?.effect)?mark.effect:'none';
   for(const [key,val] of Object.entries(p.noteStyles||{}).slice(0,16)){
@@ -33,9 +33,9 @@
   const p=previous&&typeof previous==='object'?JSON.parse(JSON.stringify(previous)):{};const old=fromShared(previous);if(previous&&JSON.stringify(safe(c))===JSON.stringify(old))return previous;
   p.schema=1;p.layout=c.layout;p.theme=c.theme;p.themeIntensity=c.intensity;if(c.theme==='fx')p.fx=window.ZeonProfileFXConfig.normalize(c.fx);else delete p.fx;
   p.nameFont=face(c.nameFont);p.nameEffect=c.nameFx;
-  p.headline=String(p.headline||'').slice(0,90);
+  p.headline=String(c.headline||'').slice(0,90);
   if(!previous||c.feature!==old.feature)p.featureText=String(c.feature||'').slice(0,180);
-  p.featureFont=face(p.featureFont);
+  p.featureFont=face(c.featureFont);
   const oldMarks=Array.isArray(p.featureMarks)?p.featureMarks:[];
   if(!previous||c.featureWord!==old.featureWord||c.featureFx!==old.featureFx||c.feature!==old.feature)p.featureMarks=c.featureWord&&c.featureFx!=='none'&&c.feature.includes(c.featureWord)
    ?[{text:c.featureWord,occurrence:0,font:'default',effect:c.featureFx},
@@ -120,7 +120,7 @@
    control('Intensidade','range','intensity',c.intensity),control('Fonte do nome','select','nameFont',c.nameFont,[['default','Zeon'],['modern','Moderna'],['serif','Editorial'],['mono','Digital'],['soft','Delicada'],['display','Impactante']]),
    control('Efeito do nome','select','nameFx',c.nameFx,[['none','Nenhum'],['fire','Chamas'],['bloom','Natureza'],['ice','Gelo'],['electric','Eletricidade'],['magic','Magia']]),
    control('Efeito da frase','select','featureFx',c.featureFx,[['none','Nenhum'],['fire','Chamas'],['bloom','Natureza'],['ice','Gelo'],['electric','Eletricidade'],['magic','Magia']]));
-  section.append(grid,control('Frase em destaque','textarea','feature',c.feature));
+  section.append(grid,control('Frase em destaque','textarea','feature',c.feature),control('Título curto','textarea','headline',c.headline),control('Fonte da frase','select','featureFont',c.featureFont,[['default','Zeon'],['modern','Moderna'],['serif','Editorial'],['mono','Digital'],['soft','Delicada'],['display','Impactante']]));section.querySelector('[data-zw-field="headline"]').maxLength=90;
   const fxPanel=document.createElement('div');fxPanel.className='zw-controls';fxPanel.dataset.syncFxPanel='';fxPanel.hidden=c.theme!=='fx';
   for(const layer of ['base','overlay']){const field=document.createElement('fieldset');const legend=document.createElement('legend');legend.textContent=layer==='base'?'Camada principal':'Camada superior';field.append(legend);for(const [label,key,kind,options] of [['Efeito','effect','select',[['none','Sem efeito'],['fire','Chama Natural'],['mystic','Chama Mística'],['electric','Eletricidade'],['aurora','Aurora'],['orbit','Órbita'],['nature','Jardim Astral']]],['Cor principal','primary','color'],['Iluminação','secondary','color'],['Intensidade','intensity','range'],['Velocidade','speed','range'],['Densidade','density','range'],['Escala','scale','range'],['Partículas','particles','checkbox'],['Variação','seed','number']]){const wrap=document.createElement('label');wrap.className='zw-control';wrap.append(document.createTextNode(label));const el=document.createElement(kind==='select'?'select':'input');if(kind==='select'){for(const [v,t] of options){const o=document.createElement('option');o.value=v;o.textContent=t;el.append(o);}}else{el.type=kind;if(kind==='range'){el.min=key==='scale'?50:0;el.max=key==='speed'?200:key==='scale'?150:100;el.step=1;}if(kind==='number'){el.min=1;el.max=99999;el.step=1;}}el.dataset.syncLayer=layer;el.dataset.syncField=key;if(kind==='checkbox')el.checked=c.fx[layer][key];else el.value=String(c.fx[layer][key]);wrap.append(el);field.append(wrap);}fxPanel.append(field);}fxPanel.append(control('Borda','select','fxBorder',c.fx.border,[['none','Sem borda'],['glow','Luminosa'],['metal','Metálica']]));section.append(fxPanel);
   const line=document.createElement('div');line.className='zw-actions';line.append(button('Aplicar efeito à seleção da frase','mark-feature'),button('Salvar aparência','save'));section.append(line);
@@ -130,19 +130,43 @@
  function fxspan(text,kind){const e=document.createElement('span');e.className='zw-fx-text';e.dataset.zwFx=kind;e.append(document.createTextNode(text));const cv=document.createElement('canvas');cv.setAttribute('aria-hidden','true');e.append(cv);return e;}
  function titleFx(p,c){const h=$('.cv-identity h2',p);if(!h)return;const txt=h.textContent;if(c.nameFx==='none'){if($('.zw-fx-text',h))h.textContent=txt;return;}
   if($('.zw-fx-text',h)?.dataset.zwFx!==c.nameFx){h.replaceChildren(fxspan(txt,c.nameFx));}}
- function featureFx(p,c){const hero=$('.cv-hero-content',p);if(!hero)return;let el=$('.zw-feature',hero);
-  if(!c.feature){el?.remove();return;}
-  if(!el){el=document.createElement('div');el.className='zw-feature';hero.append(el);}
-  const hash=JSON.stringify([c.feature,c.featureFx,c.featureWord]);if(el.dataset.snapshot===hash)return;el.dataset.snapshot=hash;
-  el.replaceChildren();const start=c.featureWord&&c.featureFx!=='none'?c.feature.indexOf(c.featureWord):-1;
-  if(start<0)el.append(document.createTextNode(c.feature));
-  else el.append(document.createTextNode(c.feature.slice(0,start)),fxspan(c.featureWord,c.featureFx),document.createTextNode(c.feature.slice(start+c.featureWord.length)));
+ function spans(text,marks){
+  const ranges=[];
+  for(const mark of (marks||[]).slice(0,6)){if(!mark.text||!fx.includes(mark.effect)||mark.effect==='none')continue;
+   let at=-1,from=0;for(let i=0;i<=mark.occurrence;i++){at=text.indexOf(mark.text,from);if(at<0)break;from=at+mark.text.length;}
+   const end=at+mark.text.length;if(at>=0&&!ranges.some(r=>at<r.end&&end>r.start))ranges.push({start:at,end,mark});
+  }
+  return ranges.sort((a,b)=>a.start-b.start);
  }
- function notesFx(p,c){for(const [noteId,item] of Object.entries(c.notes||{}).slice(0,16)){if(!/^note_[a-z0-9_-]{3,52}$/i.test(noteId)||!fx.includes(item?.effect))continue;
-   const box=$$('[data-card]',p).find(x=>x.dataset.card===noteId),body=box&&$('.cv-note-body',box);if(!body||$('.zw-fx-text',body))continue;
-   const walker=document.createTreeWalker(body,NodeFilter.SHOW_TEXT);let n;while(n=walker.nextNode()){const v=n.nodeValue||'',ix=v.indexOf(item.text||'');if(ix<0||!item.text)continue;const f=document.createDocumentFragment();
-    f.append(document.createTextNode(v.slice(0,ix)),fxspan(item.text,item.effect),document.createTextNode(v.slice(ix+item.text.length)));n.replaceWith(f);break;}
-  }}
+ function markedText(text,marks){
+  const fragment=document.createDocumentFragment();let offset=0;
+  for(const {start,end,mark} of spans(text,marks)){fragment.append(document.createTextNode(text.slice(offset,start)));const node=fxspan(text.slice(start,end),mark.effect);node.dataset.zwFont=face(mark.font);fragment.append(node);offset=end;}
+  fragment.append(document.createTextNode(text.slice(offset)));return fragment;
+ }
+ function appearanceFor(c){return toShared(c,lastEdit&&draft?draftRemote:sharedLooks.get(currentProfileId));}
+ function featureFx(p,c){const hero=$('.cv-hero-content',p);if(!hero)return;let el=$('.zw-feature',hero),headline=$('.zw-headline',hero);
+  const app=appearanceFor(c),text=app.featureText||'',heading=app.headline||'';
+  if(heading){if(!headline){headline=document.createElement('div');headline.className='zw-headline';hero.append(headline);}if(headline.textContent!==heading)headline.textContent=heading;}else headline?.remove();
+  if(!text){el?.remove();return;}
+  if(!el){el=document.createElement('div');el.className='zw-feature';hero.append(el);}
+  const hash=JSON.stringify([text,app.featureFont,app.featureMarks]);if(el.dataset.snapshot===hash)return;el.dataset.snapshot=hash;el.dataset.zwFont=face(app.featureFont);
+  el.replaceChildren(markedText(text,app.featureMarks));
+ }
+ function notesFx(p,c){const app=appearanceFor(c);
+  for(const box of $$('[data-card]',p)){const body=$('.cv-note-body',box);if(!body)continue;const item=app.noteStyles?.[box.dataset.card],signature=JSON.stringify(item||null);
+   if(body.dataset.zwNoteSignature===signature)continue;
+   for(const token of $$('.zw-fx-text',body)){token.replaceWith(document.createTextNode(token.firstChild?.nodeValue||''));}body.normalize();
+   body.dataset.zwNoteSignature=signature;body.dataset.zwFont=face(item?.font);
+   if(!item?.marks?.length)continue;
+   const walker=document.createTreeWalker(body,NodeFilter.SHOW_TEXT),nodes=[];let n;while(n=walker.nextNode())nodes.push(n);
+   // Keep Markdown elements intact, and count repeated occurrences across text nodes.
+   const seen=new Map();for(const node of nodes){const text=node.nodeValue||'',local=[];for(const mark of item.marks){let count=0,at=0,found;while((found=text.indexOf(mark.text,at))!==-1){count++;at=found+mark.text.length;}
+     const key=mark.text,prior=seen.get(key)||0;if(mark.occurrence>=prior&&mark.occurrence<prior+count)local.push({...mark,occurrence:mark.occurrence-prior});}
+     for(const word of new Set(item.marks.map(m=>m.text))){let count=0,at=0,found;while((found=text.indexOf(word,at))!==-1){count++;at=found+word.length;}seen.set(word,(seen.get(word)||0)+count);}
+     if(local.length)node.replaceWith(markedText(text,local));
+   }
+  }
+ }
  function noteEdit(p){for(const c of $$('.cv-card.cv-note',p)){const pane=$('.cv-card-panel-inner',c),ta=pane&&$('textarea[data-cv-field="body"]',pane);if(!ta||$('.zw-note-fx',pane))continue;
   const row=document.createElement('div');row.className='zw-note-fx';const select=document.createElement('select');
   for(const [v,t] of [['fire','🔥 Chamas'],['bloom','🌿 Natureza'],['ice','❄ Gelo'],['electric','⚡ Eletricidade']]){const o=document.createElement('option');o.value=v;o.textContent=t;select.append(o);}
@@ -179,11 +203,11 @@
      }
    }else $('.zw-publication-controls',stage)?.remove();
    const message=$('.zw-publication-message',stage);
-   if(message){message.textContent=publishState||'Compartilhe o visual do perfil com outros usuários.';message.classList.toggle('error',publishError);}
+   if(message){const msg=publishState||'Compartilhe o visual do perfil com outros usuários.';if(message.textContent!==msg)message.textContent=msg;message.classList.toggle('error',publishError);}
    const studioFeedback=$('#zw-web-studio',stage);
    if(studioFeedback){let status=$('.zw-studio-publication-status',studioFeedback);
      if(!status){status=document.createElement('small');status.className='zw-studio-publication-status';status.setAttribute('role','status');studioFeedback.append(status);}
-     status.textContent=publishState||'';status.classList.toggle('error',publishError);
+     if(status.textContent!==(publishState||''))status.textContent=publishState||'';status.classList.toggle('error',publishError);
    }
     const cards=$('#cv-card-grid',stage);
     if(cards&&!$('.zw-section-head',stage)){
@@ -301,7 +325,7 @@
  document.addEventListener('change',e=>{if(e.target.matches?.('[data-zw-field]'))queue();});
  document.addEventListener('click',e=>{const b=e.target.closest('[data-zw-action]');if(!b)return;const p=page();if(!p||!isOwn(p))return;const action=b.dataset.zwAction; if(action==='publish-view'&&!isEdit(p)){void persist(data);return;}if(!draft||!isEdit(p))return;
    if(action==='save'){void persist();return;}
-   if(action==='mark-feature'){const area=$('#zw-web-studio textarea',p);const val=area?.value||'',word=val.slice(area.selectionStart,area.selectionEnd);if(word&&word.length<=48&&!word.includes('\n')&&draft.featureFx!=='none'){draft.featureWord=word;queue();}return;}
+   if(action==='mark-feature'){const area=$('#zw-web-studio textarea[data-zw-field="feature"]',p);const val=area?.value||'',word=val.slice(area.selectionStart,area.selectionEnd);if(word&&word.length<=48&&!word.includes('\n')&&draft.featureFx!=='none'){draft.featureWord=word;queue();}return;}
    if(action==='mark-note'){const row=b.closest('.zw-note-fx'),card=$$('[data-card]',p).find(x=>x.dataset.card===row?.dataset.card),ta=card&&$('textarea[data-cv-field="body"]',card);
       const txt=ta?.value.slice(ta.selectionStart,ta.selectionEnd);if(txt&&txt.length<=48&&!txt.includes('\n')){draft.notes[row.dataset.card]={text:txt,effect:$('select',row)?.value||'fire'};queue();}}
  },true);
