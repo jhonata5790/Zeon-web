@@ -82,10 +82,11 @@ class Room{
   const valid=()=>!this.closed&&this.peers.get(peer.id)===peer&&this.screenEncoding===config&&this.media.get(Source.ScreenShare)===track&&sender.track===track;
   if(peer.screenPending===config)return peer.screenTask;
   peer.screenPending=config;const old=peer.screenTask||Promise.resolve();
-  const task=old.catch(()=>{}).then(async()=>{if(!valid())return;const r=await enc.apply(sender,config);if(valid()&&r.status==='applied')peer.screenApplied=config;}).catch(()=>{}).finally(()=>{if(peer.screenTask===task)peer.screenPending=null;});
+  const task=old.catch(()=>{}).then(async()=>{if(!valid())return;const r=await enc.apply(sender,config);if(valid()&&r.status==='applied'){peer.screenApplied=config;peer.transportM18?.cancel();peer.transportM18=null;const e=enc.normalize(config);if(e.maxFramerate===60&&e.degradationPreference==='maintain-framerate'&&globalThis.ZeonTransportEngine){const baseScale=e.scaleResolutionDownBy??1;peer.transportM18=globalThis.ZeonTransportEngine.create({sender,base:e.maxBitrate,baseScale,lowLatency:true,motion:true,valid,ready:()=>valid()&&peer.pc.connectionState==='connected',apply:(cap,check,scale)=>{const previous=peer.screenTask||Promise.resolve();const next=previous.catch(()=>{}).then(()=>valid()&&check()?enc.apply(sender,{...config,screenShareEncoding:{...config.screenShareEncoding,maxBitrate:cap,scaleResolutionDownBy:scale??baseScale}}):{status:'stale'});peer.screenTask=next;return next;}});}}}).catch(()=>{}).finally(()=>{if(peer.screenTask===task)peer.screenPending=null;});
   peer.screenTask=task;return task;
  }
  async remove(source,stop=true){
+  if(source===Source.ScreenShare)for(const peer of this.peers.values()){peer.transportM18?.cancel();peer.transportM18=null;peer.screenApplied=null;}
   const pub=this.localParticipant?.trackPublications.get(source);if(!pub)return;
   this.localParticipant.trackPublications.delete(source);this.media.delete(source);this.flags();
   await Promise.all([...this.peers.values()].map(p=>p.transceivers[sources.indexOf(source)]?.sender?.replaceTrack(null).catch(()=>{})));
@@ -225,7 +226,7 @@ class Room{
    this.emit(RoomEvent.TrackPublished,pub,peer.user);this.emit(RoomEvent.TrackSubscribed,pub.track,pub,peer.user);
   }
  }
- drop(id){const peer=this.peers.get(id);if(!peer)return;this.peers.delete(id);
+ drop(id){const peer=this.peers.get(id);peer?.transportM18?.cancel();if(!peer)return;this.peers.delete(id);
   for(const pub of peer.user.trackPublications.values())this.emit(RoomEvent.TrackUnsubscribed,pub.track,pub,peer.user);
   try{peer.pc.close();}catch{}this.remoteParticipants.delete(peer.user.identity);this.emit(RoomEvent.ParticipantDisconnected,peer.user);}
  async startAudio(){for(const el of document.querySelectorAll('#remoteAudio audio'))try{await el.play();}catch{}}
