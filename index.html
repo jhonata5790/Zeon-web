@@ -30,6 +30,7 @@
    <script src="zeon-mystic-surface.js" defer></script>
   <script src="zeon-profile-web099.js" defer></script>
   <link rel="stylesheet" href="zeon-design-w1.css" />
+  <script src="zeon-design/fx-engine.js" defer></script>
   <script src="zeon-design-w1.js" defer></script>
 </head>
 <body>
@@ -218,7 +219,7 @@
 <button class="zd-theme" type="button" data-theme="violet" aria-pressed="false"><span class="zd-swatch" aria-hidden="true"></span><strong>Violeta</strong></button><button class="zd-theme" type="button" data-theme="tide" aria-pressed="false"><span class="zd-swatch" aria-hidden="true"></span><strong>Maré</strong></button><button class="zd-theme" type="button" data-theme="amber" aria-pressed="false"><span class="zd-swatch" aria-hidden="true"></span><strong>Âmbar</strong></button><button class="zd-theme" type="button" data-theme="legacy" aria-pressed="false"><span class="zd-swatch" aria-hidden="true"></span><strong>Original</strong></button>
 </div></section>
 <section class="zd-section"><h3>Zeon Motion</h3><p>Personalize as microinterações sem alterar chamadas ou vídeo.</p><div class="zd-fields"><label class="zd-field">Estilo<select id="zdPreset"><option value="calm">Suave</option><option value="balanced">Equilibrado</option><option value="swift">Rápido</option></select></label><label class="zd-field">Velocidade (0,5–2×)<input type="range" id="zdSpeed" min=".5" max="2" step=".25"></label></div><label class="zd-check"><input type="checkbox" id="zdEnabled">Ativar movimento da interface</label><button type="button" id="zdDemo">Testar animação</button></section>
-<section class="zd-section"><h3>Zeon FX · Prévia experimental</h3><p>Explore os efeitos localmente. Esta prévia não modifica seu perfil publicado.</p><div class="zd-fx-preview"><canvas id="zdCanvas" aria-hidden="true"></canvas><div class="zd-fx-copy"><strong>Seu espaço, sua atmosfera</strong><small>Prévia de perfil</small></div></div><div class="zd-fields">
+<section class="zd-section"><h3>Zeon FX · Prévia experimental</h3><p>Explore os efeitos localmente. Esta prévia não modifica seu perfil publicado.</p><div class="zd-fx-preview"><canvas id="zdCanvas" aria-hidden="true"></canvas><canvas id="zdCanvasBorder" aria-hidden="true"></canvas><div class="zd-fx-copy"><strong>Seu espaço, sua atmosfera</strong><small>Prévia de perfil</small></div></div><div class="zd-fields">
 <label class="zd-field">Efeito<select id="zdEffect"><option value="aurora">Aurora</option><option value="fire">Chama Natural</option><option value="mystic">Chama Mística</option><option value="electric">Eletricidade</option><option value="orbit">Órbita</option><option value="nature">Jardim astral</option><option value="none">Sem efeito</option></select></label>
 <label class="zd-field">Borda<select id="zdBorderMode"><option value="glow">Luminosa</option><option value="metal">Metálica</option><option value="none">Sem borda</option></select></label>
 <label class="zd-field">Cor principal<input type="color" id="zdPrimary"></label><label class="zd-field">Iluminação<input type="color" id="zdSecondary"></label>
