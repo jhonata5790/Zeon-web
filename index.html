@@ -19,6 +19,7 @@
   <script src="zeon-direct-call.js" defer></script>
   <script src="zeon-dm-api.js" defer></script>
   <script src="zeon-sync-appearance.js" defer></script>
+  <script src="zeon-design/settings-sync.js" defer></script>
   <script src="web-bridge.js" defer></script>
   <script src="zeon-dm.js" defer></script>
   <script src="zeon-share-phase12-web.js" defer></script>
@@ -225,6 +226,6 @@
 <label class="zd-field">Cor principal<input type="color" id="zdPrimary"></label><label class="zd-field">Iluminação<input type="color" id="zdSecondary"></label>
 <label class="zd-field">Intensidade<input type="range" id="zdIntensity" min="0" max="100" step="5"></label><label class="zd-field">Velocidade<input type="range" id="zdFxSpeed" min="0" max="200" step="5"></label>
 <label class="zd-field">Partículas<input type="range" id="zdDensity" min="0" max="100" step="5"></label><label class="zd-field">Desempenho<select id="zdMode"><option value="auto">Adaptativo</option><option value="eco">Econômico · 30 FPS</option><option value="high">Alta qualidade · até 60 FPS</option></select></label></div><p id="zdMetrics">Prévia estática</p></section>
-<footer class="zd-foot"><span role="status" id="zdStatus">Preferências locais.</span><button type="button" id="zdReset">Restaurar padrões</button></footer></div></dialog>
+<section class="zd-section"><h3>Zeon Sync · Conta</h3><p>Sincroniza tema e movimento. Desempenho, laboratório FX e dispositivos continuam locais.</p><p id="zdCloudStatus" role="status">Carregando conta…</p><button type="button" id="zdCloudSave" disabled>Salvar na conta</button> <button type="button" id="zdCloudReload">Carregar da conta</button></section><footer class="zd-foot"><span role="status" id="zdStatus">Preferências locais.</span><button type="button" id="zdReset">Restaurar padrões</button></footer></div></dialog>
 </body>
 </html>
