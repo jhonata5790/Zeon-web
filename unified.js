@@ -55,7 +55,7 @@ async function auth(method){const email=$('#accountEmail').value,password=$('#ac
   if(response.pendingConfirmation)popup('Confirme o email para entrar.');else await showAuth();}
 $('#loginForm').addEventListener('submit',e=>{e.preventDefault();void task(()=>auth('signIn'));});
 $('#signupBtn').addEventListener('click',()=>void task(()=>auth('signUp')));
-$('#signOutBtn').addEventListener('click',()=>void task(async()=>{await leaveVoice();await api('signOut');await showAuth();}));
+$('#signOutBtn').addEventListener('click',()=>void task(async()=>{await leaveVoice();await window.ZeonSocial?.disconnect();await api('signOut');await showAuth();}));
 $('#changeBackendBtn').addEventListener('click',()=>authGate('setup'));
 async function loadGroups(){const before=S.group;S.groups=await api('groups');
  S.group=S.groups.some(g=>g.id===before)?before:S.groups[0]?.id||null;
@@ -278,7 +278,7 @@ function renderCallChat(){const enabled=!!(!DM?.active()&&S.chatOpen&&channel()?
 let syncRunning=false,lastDirectorySync=0,queuedSync=false,queuedDirectory=false;
 const realtime=window.ZeonRealtimeSync?.create({ticket:scope=>api('syncTicket',{scope}),onChange:kinds=>{
  if(!S.status?.loggedIn||!$('#authGate').hidden)return;
- const all=kinds.includes('all');if(all||kinds.includes('profile'))window.dispatchEvent(new Event('zeon:profile-invalidated'));
+ const all=kinds.includes('all');if(all||kinds.includes('social'))window.dispatchEvent(new Event('zeon:social-invalidated'));if(all||kinds.includes('profile'))window.dispatchEvent(new Event('zeon:profile-invalidated'));
  void syncTick(all||kinds.includes('directory'));
 },onState:value=>{const n=$('#netStatus');if(n)n.title=value==='connected'?'Sincronização por eventos ativa · consultas de segurança mantidas':value==='fallback'?'Sincronização por consultas periódicas':'Sincronização da conta';}});
 async function refreshDirectory(){
