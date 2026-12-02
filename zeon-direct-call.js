@@ -83,7 +83,7 @@ class Room{
  async connect(info){
   if(!info||!/^https:\/\/[a-z0-9.-]+\.supabase\.co$/i.test(info.url||'')||!UUID.test(info.channelId||'')||!UUID.test(info.userId||'')||!info.key||!info.accessToken)throw Error('Dados P2P inválidos.');
   if(!this.closed)throw Error('Chamada já iniciada.');
-  this.closed=false;this.info=info;this.id=crypto.randomUUID();this.topic='realtime:zeon:voice:'+info.channelId;this.localParticipant=this.local(info.userId,info.name||'Você');
+  this.disconnectPromise=null;this.closed=false;this.info=info;this.id=crypto.randomUUID();this.topic='realtime:zeon:voice:'+info.channelId;this.localParticipant=this.local(info.userId,info.name||'Você');
   const url=info.url.replace(/^https:/,'wss:')+'/realtime/v1/websocket?vsn=1.0.0&apikey='+encodeURIComponent(info.key);
   return new Promise((resolve,reject)=>{
    let settled=false;const timer=setTimeout(()=>finish(Error('Tempo limite na sinalização do Supabase.')),15000);
@@ -217,10 +217,12 @@ class Room{
   try{peer.pc.close();}catch{}this.remoteParticipants.delete(peer.user.identity);this.emit(RoomEvent.ParticipantDisconnected,peer.user);}
  async startAudio(){for(const el of document.querySelectorAll('#remoteAudio audio'))try{await el.play();}catch{}}
  fail(){if(!this.closed){console.warn('[Zeon Direct] Sinalização interrompida.');void this.disconnect();}}
- async disconnect(){if(this.closed)return;this.closed=true;this.connected=false;clearInterval(this.timer);clearInterval(this.tokenTimer);
+ async disconnect(){if(this.disconnectPromise)return this.disconnectPromise;if(this.closed)return;this.closed=true;this.connected=false;this.disconnectPromise=(async()=>{clearInterval(this.timer);clearInterval(this.tokenTimer);
   if(this.socket?.readyState===1){try{this.send('presence',{type:'presence',event:'untrack',payload:{}});this.send('phx_leave',{});}catch{}}
   try{this.socket?.close();}catch{}for(const id of [...this.peers.keys()])this.drop(id);
+  for(const track of this.media.values())try{track.stop();}catch{}
   for(const source of [...this.media.keys()])await this.remove(source);this.emit(RoomEvent.Disconnected);
+  })();return this.disconnectPromise;
  }
 }
 return Object.freeze({Room,RoomEvent,Track,mode:'p2p-supabase',sources});
