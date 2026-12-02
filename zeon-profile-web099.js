@@ -10,7 +10,7 @@
   nameFont:['default','modern','serif','mono','soft','display'].includes(p?.nameFont)?p.nameFont:'default',feature:String(p?.feature||'').slice(0,180),
   featureFx:fx.includes(p?.featureFx)?p.featureFx:'none',featureWord:String(p?.featureWord||'').slice(0,48),
   notes:p?.notes&&typeof p.notes==='object'&&!Array.isArray(p.notes)?p.notes:{},fx:window.ZeonProfileFXConfig.normalize(p?.fx)});
- let id='',data=def(),draft=null,lastEdit=false,frame=0,tick=0,queued=false;
+ let id='',data=def(),draft=null,draftRemote=undefined,lastEdit=false,frame=0,tick=0,queued=false;
  const publicLooks=new Map(),sharedLooks=new Map(),pendingReads=new Set();
  let currentProfileId='',savingLook=false,publishState='',publishError=false;
  const face=v=>['default','modern','serif','mono','soft','display'].includes(v)?v:'default';
@@ -44,8 +44,8 @@
   p.noteStyles=p.noteStyles&&typeof p.noteStyles==='object'&&!Array.isArray(p.noteStyles)?p.noteStyles:{};
   for(const [key,val] of Object.entries(c.notes||{}).slice(0,16)){
    if(!/^note_[a-z0-9_-]{3,52}$/i.test(key)||!val?.text||!fx.includes(val.effect)||JSON.stringify(val)===JSON.stringify(old.notes[key]))continue;
-   const old=p.noteStyles[key]||{},marks=Array.isArray(old.marks)?old.marks:[];
-   p.noteStyles[key]={font:face(old.font),marks:[
+   const previousNote=p.noteStyles[key]||{},marks=Array.isArray(previousNote.marks)?previousNote.marks:[];
+   p.noteStyles[key]={font:face(previousNote.font),marks:[
     {text:String(val.text).slice(0,48),occurrence:0,font:'default',effect:val.effect},
     ...marks.filter(m=>m.text!==val.text).slice(0,5)]};
   }
@@ -59,12 +59,12 @@
    sharedLooks.set(userId,result?.appearance||null);
    if(result?.appearance){
     const next=fromShared(result.appearance);
-    if(owner){const unchanged=draft&&JSON.stringify(safe(draft))===JSON.stringify(safe(data));data=next;if(unchanged){draft=JSON.parse(JSON.stringify(data));$('#zw-web-studio')?.remove();}if(userId===id)try{localStorage.setItem(key(),JSON.stringify(next));}catch{}}
+    if(owner){const unchanged=draft&&JSON.stringify(safe(draft))===JSON.stringify(safe(data));data=next;if(unchanged){draft=JSON.parse(JSON.stringify(data));draftRemote=result.appearance;$('#zw-web-studio')?.remove();}if(userId===id)try{localStorage.setItem(key(),JSON.stringify(next));}catch{}}
     else publicLooks.set(userId,next);
    }else if(!owner)publicLooks.set(userId,def());
    if(currentProfileId===userId)queue();
   }).catch(err=>{console.warn('[Zeon perfil compartilhado]',err?.message||err);
-   if(!owner)publicLooks.set(userId,def());
+   if(!owner&&!publicLooks.has(userId))publicLooks.set(userId,def());
    if(currentProfileId===userId)queue();
   }).finally(()=>pendingReads.delete(userId));
  }
@@ -81,7 +81,7 @@
   const snapshot=safe(JSON.parse(JSON.stringify(selected)));
   savingLook=true;publishError=false;publishState='Publicando no Zeon…';queue();
   try{
-   const baseline=sharedLooks.get(id),latest=await window.desktop.onlineInvoke('profileAppearanceRead',{userId:id});
+   const baseline=selected===draft?draftRemote:sharedLooks.get(id);if(baseline===undefined)throw Error('Reabra o perfil para carregar a versão publicada.');const latest=await window.desktop.onlineInvoke('profileAppearanceRead',{userId:id});
    if(JSON.stringify(latest?.appearance||null)!==JSON.stringify(baseline)){publishState='O perfil mudou em outro dispositivo. Reabra o perfil antes de salvar.';throw Error(publishState);}
    const canonical=toShared(snapshot,baseline);
    const result=await window.desktop.onlineInvoke('profileAppearanceSave',{appearance:canonical});
@@ -91,7 +91,7 @@
    const compare=(a,b)=>JSON.stringify(window.ZeonAppearance.normalize(a))===JSON.stringify(window.ZeonAppearance.normalize(b));
    if(!compare(verification.appearance,canonical))throw Error('A aparência retornada é diferente da enviada.');
    sharedLooks.set(id,verification.appearance);
-   data=fromShared(verification.appearance);
+   data=fromShared(verification.appearance);if(draft){draftRemote=verification.appearance;}
    try{localStorage.setItem(key(),JSON.stringify(data));}catch{}
    publishState='Aparência publicada e confirmada no Supabase!';publishError=false;
   }catch(err){
@@ -155,7 +155,7 @@
  function render(){const p=page();if(!p){lastEdit=false;draft=null;currentProfileId='';window.ZeonW1ProfileFX?.dispose();if(frame){cancelAnimationFrame(frame);frame=0;}return;}if(!id&&isOwn(p))void session();
    const shell=$('.cv-full-shell',p),stage=$('.cv-profile-stage',p);if(!stage)return;
    const own=isOwn(p),edit=own&&isEdit(p);
-   if(edit&&!lastEdit)draft=JSON.parse(JSON.stringify(data));
+   if(edit&&!lastEdit){draft=JSON.parse(JSON.stringify(data));draftRemote=sharedLooks.has(id)?sharedLooks.get(id):undefined;}
    if(!edit&&lastEdit)draft=null;
    lastEdit=edit;
   const userId=$('.cv-full-shell',p)?.dataset.cvUserId||'';
