@@ -6,7 +6,7 @@
   const initial=v=>Array.from(String(v||'?').trim())[0]?.toUpperCase()||'?';
   const time=v=>v?new Date(v).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
   let conf=null, active=false, selected=null, threads=[], profiles=new Map(), reads=new Map(), messages=[], searching=false, results=[],term='', draft='',busy=false;
-  let inboxBusy=false, messagesBusy=false, lastRenderedThread='', lastMessageSignature='';
+  let epoch=0,inboxBusy=false, messagesBusy=false, lastRenderedThread='', lastMessageSignature='';
   const api=(command,args={})=>conf.api(command,args);
   const me=()=>conf?.userId()||'';
   const peerId=t=>t&&(t.user_a===me()?t.user_b:t.user_a);
@@ -22,22 +22,25 @@
     document.body.insertAdjacentHTML('beforeend',`<dialog id="dmSearchDialog" class="dm-search-dialog" aria-labelledby="dmSearchTitle"><div class="dm-search-inner"><div class="dm-search-head"><div><span class="eyebrow">ZEON · PRIVADO</span><h2 id="dmSearchTitle">Nova conversa</h2><p>Busque pelo @ de quem você quer chamar.</p></div><button type="button" data-dm-action="close-search" class="dm-search-close" aria-label="Fechar">✕</button></div><form id="dmSearchForm" class="dm-search-form"><label for="dmSearchInput">Identificador do usuário</label><div class="dm-search-row"><input id="dmSearchInput" type="text" minlength="2" maxlength="25" autocomplete="off" placeholder="@usuario" required/><button type="submit">Buscar</button></div></form><div id="dmSearchResults" class="dm-search-results" aria-live="polite"></div></div></dialog>`);
   }
   function configure(options){conf=options;createSearch();}
-  function reset(){active=false;selected=null;threads=[];profiles=new Map();reads=new Map();messages=[];results=[];term='';draft='';lastRenderedThread='';lastMessageSignature='';setDmRail();$('#dmSearchDialog')?.close?.();}
+  function reset(){epoch++;active=false;selected=null;threads=[];profiles=new Map();reads=new Map();messages=[];results=[];term='';draft='';lastRenderedThread='';lastMessageSignature='';setDmRail();$('#dmSearchDialog')?.close?.();}
   function leave(){active=false;selected=null;draft='';setDmRail();}
   async function enter(){if(!me())return;active=true;selected=null;draft='';setDmRail();render();await inbox();render();}
-  async function inbox(){if(!conf||!me()||inboxBusy)return;inboxBusy=true;
-    try{const data=await api('dmInbox');if(!conf||!me())return;
+  async function inbox(){if(!conf||!me()||inboxBusy)return;inboxBusy=true;const generation=epoch,owner=me();
+    try{const data=await api('dmInbox');if(generation!==epoch||owner!==me())return;
       threads=data.threads||[];profiles=new Map((data.profiles||[]).map(p=>[p.id,p]));
       reads=new Map((data.reads||[]).map(r=>[r.thread_id,r.seen_at]));
       setDmRail();if(active){renderSidebar();renderHeader();}
       document.dispatchEvent(new CustomEvent('zeon:dm-update'));
     } finally{inboxBusy=false;}
   }
-  async function loadMessages(){if(!selected||messagesBusy)return;const id=selected;messagesBusy=true;
-    try{const data=await api('dmMessages',{threadId:id});if(id!==selected)return;
+  async function loadMessages(){if(!selected||messagesBusy)return;const id=selected,generation=epoch,owner=me();messagesBusy=true;
+    try{const data=await api('dmMessages',{threadId:id});if(id!==selected||generation!==epoch||owner!==me())return;
       messages=(data||[]).slice().reverse();drawMessages();
-      const t=current();if(t?.last_message_at&&(!lastSeen(t)||new Date(t.last_message_at)>new Date(lastSeen(t)))){
-        await api('dmMarkRead',{threadId:id});reads.set(id,t.last_message_at);setDmRail();renderSidebar();
+      const t=current(),root=$('#dmMessages'),seen=messages.at(-1)?.created_at;
+      if(t&&seen&&active&&!document.hidden&&document.hasFocus()&&root?.getClientRects().length&&root.scrollTop+root.clientHeight>=root.scrollHeight-80&&(!lastSeen(t)||new Date(seen)>new Date(lastSeen(t)))){
+        const result=await api('dmMarkRead',{threadId:id,seenAt:seen});
+        if(generation!==epoch||owner!==me())return;
+        if(result?.seenAt)reads.set(id,result.seenAt);setDmRail();renderSidebar();
       }
     } finally{messagesBusy=false;}
   }
