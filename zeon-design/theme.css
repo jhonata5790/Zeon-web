@@ -45,3 +45,5 @@
 :root :is(#zdOpen,.zd-dialog button,.zd-dialog input,.zd-dialog select):focus-visible{outline:2px solid var(--zd-accent);outline-offset:3px}
 @media(max-width:740px){#zdOpen{width:39px;height:39px}.zd-brand{width:25px;height:25px}.guild-rail{overflow-y:auto}.guild-rail .rail-spacer{min-height:4px}}
 .guild-rail :is(.rail-add,.rail-settings,.dm-rail-button){display:grid;place-items:center}.guild-rail > button{flex-shrink:0}.guild-rail .group-rail{min-height:0}
+
+.zeon-login-mark .zd-brand{width:44px;height:44px}
