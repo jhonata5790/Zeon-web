@@ -6,7 +6,7 @@ function create({ticket,onChange,onState=()=>{},Socket=globalThis.WebSocket,cloc
  function state(value){onState(value);}
  function clear(){for(const id of [reconnect,deadline,batch])if(id)clock.clearTimeout(id);for(const id of [heartbeat,renew])if(id)clock.clearInterval(id);reconnect=heartbeat=renew=deadline=batch=0;pendingBeat='';dirty.clear();ready=false;connecting=false;if(socket){const old=socket;socket=null;old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close();}catch{}}}
  function stop(){generation++;scope='';retry=0;clear();state('idle');}
- function enqueue(kind){if(!['dm','messages','directory','profile','social','all'].includes(kind))return;dirty.add(kind);if(!batch){const gen=generation;batch=clock.setTimeout(()=>{batch=0;if(gen!==generation)return;const kinds=[...dirty];dirty.clear();onChange(kinds);},200);}}
+ function enqueue(kind){if(!['dm','messages','directory','profile','social','call','all'].includes(kind))return;dirty.add(kind);if(!batch){const gen=generation;batch=clock.setTimeout(()=>{batch=0;if(gen!==generation)return;const kinds=[...dirty];dirty.clear();onChange(kinds);},200);}}
  function failed(gen){if(gen!==generation||!scope)return;generation++;clear();state('fallback');const g=generation;reconnect=clock.setTimeout(()=>{reconnect=0;if(g===generation)void connect(g);},Math.min(30000,1000*2**Math.min(retry++,5)));}
  function send(event,payload,target=topic){if(!socket||socket.readyState!==1)return '';const ref=String(++seq);socket.send(JSON.stringify({topic:target,event,payload,ref,join_ref:target===topic?join:null}));return ref;}
  async function connect(gen){if(gen!==generation||!scope||connecting||!Socket)return;connecting=true;state('connecting');try{
