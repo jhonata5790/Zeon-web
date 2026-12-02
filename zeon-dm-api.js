@@ -23,10 +23,12 @@
   }
   const supports = command => ['dmSearch','dmInbox','dmCreate','dmMessages','dmSend','dmMarkRead'].includes(command);
   async function run(command,arg,context) {
-    const {request,session} = context;
+    const {session} = context;
     if(!supports(command)) throw Error('Comando DM desconhecido.');
     await session.ensure();
     const mine=requireUUID(session.userId(),'Sua conta');
+    const scope=session.scope?.();
+    const request=(route,options)=>{if(session.userId()!==mine||(scope&&session.scope()!==scope))throw Error('A conta mudou.');return context.request(route,scope?{...options,expectedScope:scope}:options);};
     if(command==='dmSearch'){
       const term=searchHandle(arg.term);
       if(!/^[a-z0-9_]{2,24}$/.test(term))throw Error('Pesquise um @ com pelo menos 2 caracteres.');
