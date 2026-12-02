@@ -45,7 +45,7 @@ function authGate(stage){
  $('.app-shell').classList.toggle('auth-locked',stage!=='ready');
  document.dispatchEvent(new CustomEvent('zeon:web-auth'));
 }
-async function showAuth(){continuity?.reset();realtime?.stop();clearInterval(S.poll);S.status=null;S.messageCache={};lastDirectorySync=0;DM?.reset();authGate('loading');S.status=await api('status');
+async function showAuth(){continuity?.reset();realtime?.stop();clearInterval(S.poll);S.status=null;S.messageCache={};S.groups=[];S.group=null;S.channels=[];S.channel=null;S.role=null;S.chatOpen=false;S.source=null;S.sources=[];lastDirectorySync=0;DM?.reset();render();authGate('loading');S.status=await api('status');
  if(!S.status.configured){authGate('setup');setConnection('CONFIGURAR ONLINE');return;}
  if(!S.status.loggedIn){authGate('login');setConnection('DESCONECTADO');return;}
  authGate('ready');setConnection('ONLINE',true);await loadGroups();void task(()=>DM.tick());}
@@ -57,7 +57,7 @@ $('#loginForm').addEventListener('submit',e=>{e.preventDefault();void task(()=>a
 $('#signupBtn').addEventListener('click',()=>void task(()=>auth('signUp')));
 $('#signOutBtn').addEventListener('click',()=>void task(async()=>{await leaveVoice();await window.ZeonSocial?.disconnect();await api('signOut');await showAuth();}));
 $('#changeBackendBtn').addEventListener('click',()=>void task(async()=>{await leaveVoice();authGate('setup');}));
-async function loadGroups(){const before=S.group;S.groups=await api('groups');
+async function loadGroups(){const before=S.group,session=S.status;const groups=await api('groups');if(S.status!==session)return;S.groups=groups;
  S.group=S.groups.some(g=>g.id===before)?before:S.groups[0]?.id||null;
  await selectGroup(S.group,false);renderGroups();}
 function renderGroups(){
@@ -65,9 +65,9 @@ function renderGroups(){
  $('#groupRail').innerHTML=S.groups.map(g=>`<button class="group-chip ${S.group===g.id?'selected':''}" data-action="group" data-id="${escape(g.id)}" title="${escape(g.name)}" aria-label="Grupo ${escape(g.name)}">${escape(initials(g.name))}</button>`).join('');
 }
 async function selectGroup(id,reset=true){
- DM?.leave();if(S.group!==id&&S.room)await leaveVoice();S.group=id;
- const g=group();S.channels=g?await api('channels',{groupId:g.id}):[];
- S.role=g?await api('memberRole',{groupId:g.id}):null;
+ const session=S.status;DM?.leave();if(S.group!==id&&S.room)await leaveVoice();if(S.status!==session)return;S.group=id;
+ const g=group();const [channels,role]=g?await Promise.all([api('channels',{groupId:g.id}),api('memberRole',{groupId:g.id})]):[[],null];
+ if(S.status!==session||S.group!==id)return;S.channels=channels;S.role=role;
  if(reset||!S.channels.some(c=>c.id===S.channel))S.channel=S.channels.find(c=>c.type==='text')?.id||S.channels[0]?.id||null;
  S.chatOpen=false;render();await refreshMessages();startPolling();}
 function renderChannels(){if(DM?.active()){DM.renderSidebar();return;}const g=group();$('#groupTitle').textContent=g?.name||'Seus grupos';
