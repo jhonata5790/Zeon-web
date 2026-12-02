@@ -3,13 +3,13 @@
    sem migração de banco nem mudanças nas chamadas P2P. */
 (() => {
  const $=(q,b=document)=>b.querySelector(q), $$=(q,b=document)=>Array.from(b.querySelectorAll(q));
- const layouts=['mosaic','classic','minimal'],themes=['default','fire-natural','fire-mystic'],fx=['none','fire','bloom','ice','electric','magic'];
+ const layouts=['mosaic','classic','minimal'],themes=['default','fire-natural','fire-mystic','fx'],fx=['none','fire','bloom','ice','electric','magic'];
  const def=()=>({layout:'mosaic',theme:'default',intensity:65,nameFx:'none',nameFont:'default',feature:'',featureFx:'none',featureWord:'',notes:{}});
  const safe=(p)=>({layout:layouts.includes(p?.layout)?p.layout:'mosaic',theme:themes.includes(p?.theme)?p.theme:'default',
   intensity:Math.max(0,Math.min(100,Number(p?.intensity??65)||0)),nameFx:fx.includes(p?.nameFx)?p.nameFx:'none',
   nameFont:['default','modern','serif','mono','soft','display'].includes(p?.nameFont)?p.nameFont:'default',feature:String(p?.feature||'').slice(0,180),
   featureFx:fx.includes(p?.featureFx)?p.featureFx:'none',featureWord:String(p?.featureWord||'').slice(0,48),
-  notes:p?.notes&&typeof p.notes==='object'&&!Array.isArray(p.notes)?p.notes:{}});
+  notes:p?.notes&&typeof p.notes==='object'&&!Array.isArray(p.notes)?p.notes:{},fx:window.ZeonProfileFXConfig.normalize(p?.fx)});
  let id='',data=def(),draft=null,lastEdit=false,frame=0,tick=0,queued=false;
  const publicLooks=new Map(),sharedLooks=new Map(),pendingReads=new Set();
  let currentProfileId='',savingLook=false,publishState='',publishError=false;
@@ -17,7 +17,7 @@
  function fromShared(a){
   const c=def(),p=a||{},mark=Array.isArray(p.featureMarks)?p.featureMarks[0]:null;
   c.layout=layouts.includes(p.layout)?p.layout:'mosaic';
-  c.theme=themes.includes(p.theme)?p.theme:'default';
+  c.theme=themes.includes(p.theme)?p.theme:'default';c.fx=window.ZeonProfileFXConfig.normalize(p.fx);
   c.intensity=Math.max(0,Math.min(100,Number(p.themeIntensity??65)||0));
   c.nameFont=face(p.nameFont);c.nameFx=fx.includes(p.nameEffect)?p.nameEffect:'none';
   c.feature=String(p.featureText||p.headline||'').slice(0,180);
@@ -30,35 +30,36 @@
   return safe(c);
  }
  function toShared(c,previous){
-  const p=previous&&typeof previous==='object'?JSON.parse(JSON.stringify(previous)):{};
-  p.schema=1;p.layout=c.layout;p.theme=c.theme;p.themeIntensity=c.intensity;
+  const p=previous&&typeof previous==='object'?JSON.parse(JSON.stringify(previous)):{};const old=fromShared(previous);if(previous&&JSON.stringify(safe(c))===JSON.stringify(old))return previous;
+  p.schema=1;p.layout=c.layout;p.theme=c.theme;p.themeIntensity=c.intensity;if(c.theme==='fx')p.fx=window.ZeonProfileFXConfig.normalize(c.fx);else delete p.fx;
   p.nameFont=face(c.nameFont);p.nameEffect=c.nameFx;
   p.headline=String(p.headline||'').slice(0,90);
   p.featureText=String(c.feature||'').slice(0,180);
   p.featureFont=face(p.featureFont);
   const oldMarks=Array.isArray(p.featureMarks)?p.featureMarks:[];
-  p.featureMarks=c.featureWord&&c.featureFx!=='none'&&c.feature.includes(c.featureWord)
+  if(!previous||c.featureWord!==old.featureWord||c.featureFx!==old.featureFx||c.feature!==old.feature)p.featureMarks=c.featureWord&&c.featureFx!=='none'&&c.feature.includes(c.featureWord)
    ?[{text:c.featureWord,occurrence:0,font:'default',effect:c.featureFx},
       ...oldMarks.filter(m=>m.text!==c.featureWord).slice(0,5)]
    :oldMarks.filter(m=>c.feature.includes(m.text));
   p.noteStyles=p.noteStyles&&typeof p.noteStyles==='object'&&!Array.isArray(p.noteStyles)?p.noteStyles:{};
   for(const [key,val] of Object.entries(c.notes||{}).slice(0,16)){
-   if(!/^note_[a-z0-9_-]{3,52}$/i.test(key)||!val?.text||!fx.includes(val.effect))continue;
+   if(!/^note_[a-z0-9_-]{3,52}$/i.test(key)||!val?.text||!fx.includes(val.effect)||JSON.stringify(val)===JSON.stringify(old.notes[key]))continue;
    const old=p.noteStyles[key]||{},marks=Array.isArray(old.marks)?old.marks:[];
    p.noteStyles[key]={font:face(old.font),marks:[
     {text:String(val.text).slice(0,48),occurrence:0,font:'default',effect:val.effect},
     ...marks.filter(m=>m.text!==val.text).slice(0,5)]};
   }
-  return p;
+  return window.ZeonAppearance.normalize(p);
  }
  function loadShared(userId,owner){
   if(!userId||pendingReads.has(userId))return;
   pendingReads.add(userId);
   void window.desktop.onlineInvoke('profileAppearanceRead',{userId}).then(result=>{
+   if(owner&&userId!==id)return;
+   sharedLooks.set(userId,result?.appearance||null);
    if(result?.appearance){
-    sharedLooks.set(userId,result.appearance);
     const next=fromShared(result.appearance);
-    if(owner){data=next;if(userId===id)try{localStorage.setItem(key(),JSON.stringify(next));}catch{}}
+    if(owner){const unchanged=draft&&JSON.stringify(safe(draft))===JSON.stringify(safe(data));data=next;if(unchanged){draft=JSON.parse(JSON.stringify(data));$('#zw-web-studio')?.remove();}if(userId===id)try{localStorage.setItem(key(),JSON.stringify(next));}catch{}}
     else publicLooks.set(userId,next);
    }else if(!owner)publicLooks.set(userId,def());
    if(currentProfileId===userId)queue();
@@ -76,16 +77,18 @@
  async function persist(explicit=null){
   const selected=explicit||draft;
   if(!id||!selected||savingLook)return;
+  if(pendingReads.has(id)||!sharedLooks.has(id)){publishState='Aguarde a leitura da aparência na nuvem e tente novamente.';publishError=true;queue();return;}
   const snapshot=safe(JSON.parse(JSON.stringify(selected)));
   savingLook=true;publishError=false;publishState='Publicando no Zeon…';queue();
   try{
-   const canonical=toShared(snapshot,sharedLooks.get(id));
+   const baseline=sharedLooks.get(id),latest=await window.desktop.onlineInvoke('profileAppearanceRead',{userId:id});
+   if(JSON.stringify(latest?.appearance||null)!==JSON.stringify(baseline)){publishState='O perfil mudou em outro dispositivo. Reabra o perfil antes de salvar.';throw Error(publishState);}
+   const canonical=toShared(snapshot,baseline);
    const result=await window.desktop.onlineInvoke('profileAppearanceSave',{appearance:canonical});
    if(!result?.published||!result?.appearance)throw Error('Não houve confirmação do servidor.');
    const verification=await window.desktop.onlineInvoke('profileAppearanceRead',{userId:id});
    if(!verification?.appearance)throw Error('Não foi possível ler o perfil publicado.');
-   const compare=(a,b)=>JSON.stringify([a.theme,a.themeIntensity,a.layout,a.nameFont,a.nameEffect,a.featureText])===
-        JSON.stringify([b.theme,b.themeIntensity,b.layout,b.nameFont,b.nameEffect,b.featureText]);
+   const compare=(a,b)=>JSON.stringify(window.ZeonAppearance.normalize(a))===JSON.stringify(window.ZeonAppearance.normalize(b));
    if(!compare(verification.appearance,canonical))throw Error('A aparência retornada é diferente da enviada.');
    sharedLooks.set(id,verification.appearance);
    data=fromShared(verification.appearance);
@@ -98,7 +101,7 @@
   }finally{savingLook=false;queue();}
  }
  function queue(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;render();});}
- async function session(){try{const s=await window.desktop?.onlineInvoke?.('status');if(s?.loggedIn&&s.userId!==id){id=s.userId;data=sharedLooks.has(id)?fromShared(sharedLooks.get(id)):load();draft=null;lastEdit=false;queue();}}catch{}}
+ async function session(){try{const s=await window.desktop?.onlineInvoke?.('status');if(!s?.loggedIn){id='';data=def();draft=null;lastEdit=false;sharedLooks.clear();publicLooks.clear();return;}if(s.userId!==id){id=s.userId;data=sharedLooks.has(id)?fromShared(sharedLooks.get(id)):load();draft=null;lastEdit=false;loadShared(id,true);queue();}}catch{}}
  const control=(label,kind,k,value,items)=>{const wrap=document.createElement('label');wrap.className='zw-control';wrap.append(document.createTextNode(label));
   const el=document.createElement(kind==='textarea'?'textarea':kind==='range'?'input':'select');el.dataset.zwField=k;
   if(kind==='range'){el.type='range';el.min='0';el.max='100';el.step='5';el.value=value;}
@@ -113,11 +116,13 @@
   const desc=document.createElement('p');desc.textContent='Personalize seu perfil. Ao salvar, outros usuários conectados verão este visual.';section.append(desc);
   const grid=document.createElement('div');grid.className='zw-controls';
   grid.append(control('Layout','select','layout',c.layout,[['mosaic','Mosaico'],['classic','Clássico'],['minimal','Minimalista']]),
-   control('Atmosfera','select','theme',c.theme,[['default','Original'],['fire-natural','🔥 Chama Natural'],['fire-mystic','✧ Chama Mística']]),
+   control('Atmosfera','select','theme',c.theme,[['default','Original'],['fire-natural','🔥 Chama Natural'],['fire-mystic','✧ Chama Mística'],['fx','Zeon FX · duas camadas']]),
    control('Intensidade','range','intensity',c.intensity),control('Fonte do nome','select','nameFont',c.nameFont,[['default','Zeon'],['modern','Moderna'],['serif','Editorial'],['mono','Digital'],['soft','Delicada'],['display','Impactante']]),
    control('Efeito do nome','select','nameFx',c.nameFx,[['none','Nenhum'],['fire','Chamas'],['bloom','Natureza'],['ice','Gelo'],['electric','Eletricidade'],['magic','Magia']]),
    control('Efeito da frase','select','featureFx',c.featureFx,[['none','Nenhum'],['fire','Chamas'],['bloom','Natureza'],['ice','Gelo'],['electric','Eletricidade'],['magic','Magia']]));
   section.append(grid,control('Frase em destaque','textarea','feature',c.feature));
+  const fxPanel=document.createElement('div');fxPanel.className='zw-controls';fxPanel.dataset.syncFxPanel='';fxPanel.hidden=c.theme!=='fx';
+  for(const layer of ['base','overlay']){const field=document.createElement('fieldset');const legend=document.createElement('legend');legend.textContent=layer==='base'?'Camada principal':'Camada superior';field.append(legend);for(const [label,key,kind,options] of [['Efeito','effect','select',[['none','Sem efeito'],['fire','Chama Natural'],['mystic','Chama Mística'],['electric','Eletricidade'],['aurora','Aurora'],['orbit','Órbita'],['nature','Jardim Astral']]],['Cor principal','primary','color'],['Iluminação','secondary','color'],['Intensidade','intensity','range'],['Velocidade','speed','range'],['Densidade','density','range'],['Escala','scale','range'],['Partículas','particles','checkbox'],['Variação','seed','number']]){const wrap=document.createElement('label');wrap.className='zw-control';wrap.append(document.createTextNode(label));const el=document.createElement(kind==='select'?'select':'input');if(kind==='select'){for(const [v,t] of options){const o=document.createElement('option');o.value=v;o.textContent=t;el.append(o);}}else{el.type=kind;if(kind==='range'){el.min=key==='scale'?50:0;el.max=key==='speed'?200:key==='scale'?150:100;el.step=1;}if(kind==='number'){el.min=1;el.max=99999;el.step=1;}}el.dataset.syncLayer=layer;el.dataset.syncField=key;if(kind==='checkbox')el.checked=c.fx[layer][key];else el.value=String(c.fx[layer][key]);wrap.append(el);field.append(wrap);}fxPanel.append(field);}fxPanel.append(control('Borda','select','fxBorder',c.fx.border,[['none','Sem borda'],['glow','Luminosa'],['metal','Metálica']]));section.append(fxPanel);
   const line=document.createElement('div');line.className='zw-actions';line.append(button('Aplicar efeito à seleção da frase','mark-feature'),button('Salvar aparência','save'));section.append(line);
   const note=document.createElement('small');note.textContent='Foto, banner e cards continuam sendo salvos pelo botão principal do editor.';section.append(note);
   const cards=$('#cv-card-grid',host);if(cards)cards.before(section);else host.append(section);
@@ -143,11 +148,11 @@
   for(const [v,t] of [['fire','🔥 Chamas'],['bloom','🌿 Natureza'],['ice','❄ Gelo'],['electric','⚡ Eletricidade']]){const o=document.createElement('option');o.value=v;o.textContent=t;select.append(o);}
   row.append(select,button('Animar palavra selecionada','mark-note'));row.dataset.card=c.dataset.card;pane.append(row);
   }}
- function attach(p,c){const banner=$('.cv-banner',p),scroll=$('.cv-profile-scroll',p);if(c.theme==='default'||c.intensity===0){
+ function attach(p,c){const banner=$('.cv-banner',p),scroll=$('.cv-profile-scroll',p);if(c.theme==='fx'){$$('.zw-flames,.zw-embers',p).forEach(x=>x.remove());window.ZeonW1ProfileFX?.mount(banner,c.fx);return;}window.ZeonW1ProfileFX?.dispose();if(c.theme==='default'||c.intensity===0){
   $$('.zw-flames,.zw-embers',p).forEach(x=>x.remove());return;}
   if(banner&&!$('.zw-flames',banner)){const v=document.createElement('canvas');v.className='zw-flames';v.setAttribute('aria-hidden','true');banner.append(v);}
   if(scroll&&!$('.zw-embers',scroll)){const v=document.createElement('canvas');v.className='zw-embers';v.setAttribute('aria-hidden','true');scroll.prepend(v);}}
- function render(){const p=page();if(!p){lastEdit=false;draft=null;currentProfileId='';return;}if(!id&&isOwn(p))void session();
+ function render(){const p=page();if(!p){lastEdit=false;draft=null;currentProfileId='';window.ZeonW1ProfileFX?.dispose();if(frame){cancelAnimationFrame(frame);frame=0;}return;}if(!id&&isOwn(p))void session();
    const shell=$('.cv-full-shell',p),stage=$('.cv-profile-stage',p);if(!stage)return;
    const own=isOwn(p),edit=own&&isEdit(p);
    if(edit&&!lastEdit)draft=JSON.parse(JSON.stringify(data));
@@ -164,7 +169,7 @@
    const identity=$('.cv-identity',p);if(identity)identity.dataset.zwFont=c.nameFont;
    const hero=$('.cv-hero',p);if(hero&&!$('.zw-pill',hero)){const pill=document.createElement('span');pill.className='zw-pill';pill.textContent=own?'✦ MEU ESPAÇO':'✦ ESPAÇO PESSOAL';$('.cv-banner',hero)?.append(pill);}
    titleFx(p,c);featureFx(p,c);notesFx(p,c);
-   if(edit){studio(stage,c);noteEdit(p);}else $('#zw-web-studio',p)?.remove();
+   if(edit){studio(stage,c);const fxPanel=$('[data-sync-fx-panel]',stage);if(fxPanel)fxPanel.hidden=c.theme!=='fx';noteEdit(p);}else $('#zw-web-studio',p)?.remove();
    if(own&&!edit){
      if(!$('.zw-publication-controls',stage)){
        const bar=document.createElement('div');bar.className='zw-publication-controls';
@@ -289,10 +294,10 @@
       else{ctx.strokeStyle=eff==='ice'?'#9BE5FF':'#D0B6FF';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.sin(t*.005+i)*4,y-6);ctx.stroke();}
    }}
  function paint(t){frame=requestAnimationFrame(paint);if(document.hidden||t-tick<35)return;tick=t;const p=page();if(!p)return;const shell=$('.cv-full-shell',p),theme=shell?.dataset.zwTheme,level=Number(shell?.dataset.zwIntensity)||0;
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){if(theme!=='default'){const b=$('.zw-flames',p),a=$('.zw-embers',p);if(b)flames(b,t,theme,level);if(a)embers(a,t,theme==='fire-mystic',level);}
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){if(theme!=='default'&&theme!=='fx'){const b=$('.zw-flames',p),a=$('.zw-embers',p);if(b)flames(b,t,theme,level);if(a)embers(a,t,theme==='fire-mystic',level);}
    for(const x of $$('.zw-fx-text canvas',p).slice(0,6))word(x,t);}
  }
- document.addEventListener('input',e=>{const el=e.target;if(!draft||!el.matches?.('[data-zw-field]'))return;draft[el.dataset.zwField]=el.dataset.zwField==='intensity'?Number(el.value):el.value;});
+ document.addEventListener('input',e=>{const el=e.target;if(!draft)return;if(el.matches?.('[data-sync-layer][data-sync-field]')){const k=el.dataset.syncField,l=el.dataset.syncLayer;if(!['base','overlay'].includes(l)||!Object.hasOwn(draft.fx[l],k))return;draft.fx[l][k]=el.type==='checkbox'?el.checked:['number','range'].includes(el.type)?Number(el.value):el.value;draft.fx=window.ZeonProfileFXConfig.normalize(draft.fx);queue();return;}if(!el.matches?.('[data-zw-field]'))return;if(el.dataset.zwField==='fxBorder'){draft.fx.border=el.value;queue();return;}draft[el.dataset.zwField]=el.dataset.zwField==='intensity'?Number(el.value):el.value;});
  document.addEventListener('change',e=>{if(e.target.matches?.('[data-zw-field]'))queue();});
  document.addEventListener('click',e=>{const b=e.target.closest('[data-zw-action]');if(!b)return;const p=page();if(!p||!isOwn(p))return;const action=b.dataset.zwAction; if(action==='publish-view'&&!isEdit(p)){void persist(data);return;}if(!draft||!isEdit(p))return;
    if(action==='save'){void persist();return;}
@@ -306,5 +311,7 @@
  },true);
  new MutationObserver(m=>{if(m.some(x=>x.type==='childList'))queue();}).observe(document.body,{childList:true,subtree:true});
  const gate=$('#authGate');if(gate)new MutationObserver(()=>void session()).observe(gate,{attributes:true,attributeFilter:['hidden']});
+ function refreshVisible(){if(document.hidden||savingLook||lastEdit||!currentProfileId||!page())return;loadShared(currentProfileId,isOwn(page()));}
+ window.addEventListener('focus',refreshVisible);document.addEventListener('visibilitychange',refreshVisible);setInterval(refreshVisible,15000);
  void session();queue();
 })();
