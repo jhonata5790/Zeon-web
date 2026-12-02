@@ -409,13 +409,14 @@
       $('#cv-onboarding')?.remove();onboarding=false;$('#footerName')&&( $('#footerName').textContent=me.display_name );
       await showPage(myId);
     }catch(err){$('#cv-first-error').textContent=err?.message||'Erro ao criar perfil.';}finally{if(btn.isConnected)btn.disabled=false;}}
-  async function inspect(){if(!$('#authGate')?.hidden){if(pageId)closePage(true);closeQuick();$('#cv-onboarding')?.remove();onboarding=false;sessionFor=null;myId=null;me=null;return;}
-    if(sessionLoading)return;sessionLoading=true;
-    try{const s=await api('status');if(!s?.loggedIn||!s?.userId||sessionFor===s.userId)return;myId=s.userId;
-      const r=await api('profileMine');me=r?.profile?norm(r.profile):null;mediaBase=r?.mediaBase||mediaBase;sessionFor=myId;
+  let identityEpoch=0;
+  async function inspect(){if(!$('#authGate')?.hidden){identityEpoch++;if(pageId)closePage(true);closeQuick();$('#cv-onboarding')?.remove();onboarding=false;sessionFor=null;myId=null;me=null;return;}
+    if(sessionLoading)return;sessionLoading=true;const epoch=identityEpoch;
+    try{const s=await api('status');if(epoch!==identityEpoch||!$('#authGate')?.hidden||!s?.loggedIn||!s?.userId||sessionFor===s.settingsScope)return;myId=s.userId;
+      const r=await api('profileMine');if(epoch!==identityEpoch||!$('#authGate')?.hidden||myId!==s.userId)return;me=r?.profile?norm(r.profile):null;mediaBase=r?.mediaBase||mediaBase;sessionFor=s.settingsScope;
       if(!me)onboardingView();else{const name=$('#footerName'),av=$('#footerAvatar');if(name)name.textContent=me.display_name;if(av)av.textContent=me.display_name[0]?.toUpperCase()||'C';}}
-    catch(err){console.warn('[Zeon perfil]',err);if(!$('#cv-setup-error')){const n=document.createElement('div');n.id='cv-setup-error';n.className='cv-onboarding';n.innerHTML='<div class="cv-create-form"><h2>Perfil indisponível</h2><p>Não foi possível conectar ao perfil.</p><button data-cv-action="retry" class="cv-primary">Tentar novamente</button></div>';root().append(n);}}
-    finally{sessionLoading=false;}}
+    catch(err){if(epoch!==identityEpoch||!$('#authGate')?.hidden)return;console.warn('[Zeon perfil]',err);if(!$('#cv-setup-error')){const n=document.createElement('div');n.id='cv-setup-error';n.className='cv-onboarding';n.innerHTML='<div class="cv-create-form"><h2>Perfil indisponível</h2><p>Não foi possível conectar ao perfil.</p><button data-cv-action="retry" class="cv-primary">Tentar novamente</button></div>';root().append(n);}}
+    finally{sessionLoading=false;if(epoch!==identityEpoch&&$('#authGate')?.hidden)void inspect();}}
   document.addEventListener('input',e=>{
     if(e.target.id==='cv-first-name'||e.target.id==='cv-first-handle'){
       const n=$('#cv-first-name'),h=$('#cv-first-handle');if(h)h.value=h.value.toLowerCase().replace(/[^a-z0-9_]/g,'');
