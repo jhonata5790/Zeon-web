@@ -34,7 +34,7 @@
   p.schema=1;p.layout=c.layout;p.theme=c.theme;p.themeIntensity=c.intensity;if(c.theme==='fx')p.fx=window.ZeonProfileFXConfig.normalize(c.fx);else delete p.fx;
   p.nameFont=face(c.nameFont);p.nameEffect=c.nameFx;
   p.headline=String(p.headline||'').slice(0,90);
-  p.featureText=String(c.feature||'').slice(0,180);
+  if(!previous||c.feature!==old.feature)p.featureText=String(c.feature||'').slice(0,180);
   p.featureFont=face(p.featureFont);
   const oldMarks=Array.isArray(p.featureMarks)?p.featureMarks:[];
   if(!previous||c.featureWord!==old.featureWord||c.featureFx!==old.featureFx||c.feature!==old.feature)p.featureMarks=c.featureWord&&c.featureFx!=='none'&&c.feature.includes(c.featureWord)
@@ -61,7 +61,7 @@
     const next=fromShared(result.appearance);
     if(owner){const unchanged=draft&&JSON.stringify(safe(draft))===JSON.stringify(safe(data));data=next;if(unchanged){draft=JSON.parse(JSON.stringify(data));draftRemote=result.appearance;$('#zw-web-studio')?.remove();}if(userId===id)try{localStorage.setItem(key(),JSON.stringify(next));}catch{}}
     else publicLooks.set(userId,next);
-   }else if(!owner)publicLooks.set(userId,def());
+   }else if(!owner)publicLooks.set(userId,def());else if(draft&&JSON.stringify(safe(draft))===JSON.stringify(safe(data)))draftRemote=null;
    if(currentProfileId===userId)queue();
   }).catch(err=>{console.warn('[Zeon perfil compartilhado]',err?.message||err);
    if(!owner&&!publicLooks.has(userId))publicLooks.set(userId,def());
