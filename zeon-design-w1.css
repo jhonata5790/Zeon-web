@@ -1,47 +1,9 @@
-/* W1 — camada visual derivada do Design System da Fase 8. */
-:root{--zd-rail:#121119;--zd-side:#1c1928;--zd-main:#15131d;--zd-panel:#211e2c;--zd-raised:#2b2638;--zd-line:#393344;--zd-accent:#b9a7ff;--zd-accent-strong:#7959d9;--zd-selected:#34294c;--zd-text:#f4f1fa;--zd-muted:#aca5ba;--zd-success:#79d9b1;--zd-radius:12px;--motion-fast:120ms;--motion-normal:200ms;--motion-ease:cubic-bezier(.2,.8,.2,1)}
-:root[data-zd-theme="tide"]{--zd-rail:#0c1518;--zd-side:#152428;--zd-main:#111c20;--zd-panel:#1b3033;--zd-raised:#243d40;--zd-line:#345153;--zd-accent:#91e6d2;--zd-accent-strong:#308b81;--zd-selected:#234746;--zd-text:#edf8f5;--zd-muted:#a5c2bf}
-:root[data-zd-theme="amber"]{--zd-rail:#171211;--zd-side:#251c19;--zd-main:#1c1716;--zd-panel:#302420;--zd-raised:#3b2c26;--zd-line:#533c32;--zd-accent:#f7c18b;--zd-accent-strong:#b16a39;--zd-selected:#4b3428;--zd-text:#fff3e8;--zd-muted:#cbb5a5}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]){color-scheme:dark;--bg:var(--zd-main);--sidebar:var(--zd-side);--rail:var(--zd-rail);--border:var(--zd-line);--muted:var(--zd-muted);--primary:var(--zd-accent);--primary-soft:var(--zd-selected);--green:var(--zd-success);background:var(--zd-main);color:var(--zd-text)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) .app-shell{background:var(--zd-main);color:var(--zd-text)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) .guild-rail{background:var(--zd-rail);border-color:var(--zd-line)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) .guild-rail .logo{background:var(--zd-selected);border:1px solid var(--zd-line);box-shadow:none;color:var(--zd-accent);border-radius:14px}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.channel-sidebar,.user-footer,.chat-panel){background:var(--zd-side);border-color:var(--zd-line);color:var(--zd-text)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.content-area,.workspace,.text-workspace,.dm-workspace,.voice-workspace){background:var(--zd-main);color:var(--zd-text)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.topbar,.chat-heading,.call-dock,.text-channel-heading,.dm-chat-title){background:var(--zd-panel);border-color:var(--zd-line);color:var(--zd-text)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.eyebrow,.hero-label,.room-symbol,.crumb-icon,.section-label,.dm-list-header,.text-plus){color:var(--zd-accent)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.crumb-muted,.sidebar-header p,.user-info span,.message-meta time,.chat-empty p,.dm-sidebar-copy small,.text-channel-heading p,.dm-chat-title p){color:var(--zd-muted)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.group-chip,.rail-add,.group-join,.rail-settings,.dm-rail-button,.icon-button,.toolbar-icon,.small-button,.dm-profile-link,.dm-new-inline){background:var(--zd-raised);border-color:var(--zd-line);color:var(--zd-text);border-radius:var(--zd-radius)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.group-chip.selected,.dm-rail-button.selected,.room-entry.active,.dm-sidebar-item.active){background:var(--zd-selected);border-color:var(--zd-accent);color:var(--zd-text)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) .group-chip.selected:before{background:var(--zd-accent)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.room-entry,.dm-sidebar-item){color:var(--zd-muted);border-radius:var(--zd-radius)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.room-entry:hover,.dm-sidebar-item:hover,.group-chip:hover,.toolbar-icon:hover,.small-button:hover){background:var(--zd-raised);color:var(--zd-text)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.text-channel-view,.dm-channel,.voice-view,.voice-empty,.voice-person,.call-person-card,.chat-note,.dm-welcome,.chat-empty){background-color:var(--zd-panel);border-color:var(--zd-line);color:var(--zd-text)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.text-channel-view,.voice-view){border-radius:16px;box-shadow:none}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.message,.dm-bubble){border-color:var(--zd-line);color:var(--zd-text)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) .message:hover{background:var(--zd-raised)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) .dm-bubble{background:var(--zd-raised)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) .dm-bubble-row.mine .dm-bubble{background:var(--zd-selected);border-color:var(--zd-accent);color:var(--zd-text)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.text-composer,.chat-composer){background:var(--zd-main);border-color:var(--zd-line);border-radius:var(--zd-radius)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.text-composer input,.chat-composer input){color:var(--zd-text);background:transparent}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.text-composer button,.dm-welcome button,.dm-search-row button,.auth-panel form button[type="submit"]){background:var(--zd-accent);color:#201b2d;border-color:transparent;border-radius:10px}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.avatar,.dm-avatar,.voice-avatar,.dm-welcome-mark){background-color:var(--zd-selected);color:var(--zd-accent);border-color:var(--zd-line)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.auth-panel,.consivo-dialog,.dm-search-dialog){background:var(--zd-panel);border-color:var(--zd-line);color:var(--zd-text);border-radius:18px}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.auth-panel input,.dm-search-row input,.consivo-dialog input:not([type="range"]):not([type="checkbox"]),.consivo-dialog select){background:var(--zd-main);color:var(--zd-text);border-color:var(--zd-line)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) .auth-gate{background:radial-gradient(ellipse at 50% 10%,var(--zd-selected),var(--zd-main) 66%)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) .auth-panel p{color:var(--zd-muted)}
-:root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.cv-page-top,.cv-publish-bar){background:var(--zd-panel);border-color:var(--zd-line);color:var(--zd-text)}
+/* Web-specific appearance dialog, mobile and profile adapters. Shared shell is zeon-design/theme.css. */
 /* Não modifica dimensões do vídeo ou controles de mídia. */
 :root[data-zd-theme]:not([data-zd-theme="legacy"]) .call-layout{background:radial-gradient(ellipse at 50% 5%,var(--zd-selected),var(--zd-main) 65%)}
 :root[data-zd-theme]:not([data-zd-theme="legacy"]) :is(.call-person-card,.call-empty-card){background:radial-gradient(ellipse at 50% 35%,var(--zd-selected),var(--zd-panel) 70%);border-color:var(--zd-line);box-shadow:none;border-radius:16px}
 :root[data-zd-theme]:not([data-zd-theme="legacy"]) .call-person-avatar{background-color:var(--zd-selected);border-color:var(--zd-accent);color:var(--zd-text)}
 :root[data-zd-theme]:not([data-zd-theme="legacy"]) .call-broadcast{border-color:var(--zd-line);background:#08090e}
-#zdOpen{display:grid;place-items:center;width:39px;height:39px;flex:none;color:var(--zd-accent);background:var(--zd-raised);border:1px solid var(--zd-line);border-radius:12px;cursor:pointer}
-#zdOpen svg{width:21px;height:21px;pointer-events:none}
-:root[data-motion="on"] :is(.rail-add,.rail-settings,.group-chip,.dm-rail-button,.room-entry,.toolbar-icon,.small-button,#zdOpen,.zd-dialog button){transition:transform var(--motion-fast) var(--motion-ease),background-color var(--motion-fast),border-color var(--motion-fast)}
-:root[data-motion="on"] :is(.rail-add,.rail-settings,.group-chip,.dm-rail-button,.toolbar-icon,.small-button,#zdOpen,.zd-dialog button):active{transform:scale(.96)}
-:root[data-motion="off"] :is(.rail-add,.rail-settings,.group-chip,.dm-rail-button,.room-entry,.toolbar-icon,.small-button,#zdOpen,.zd-dialog button){transition:none!important;animation:none!important}
-:root :is(#zdOpen,.zd-dialog button,.zd-dialog input,.zd-dialog select):focus-visible{outline:2px solid var(--zd-accent);outline-offset:3px}
 .zd-dialog{box-sizing:border-box;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:0;border:1px solid var(--zd-line);border-radius:20px;background:var(--zd-main);color:var(--zd-text);box-shadow:0 24px 80px #0009;font:14px system-ui,sans-serif;margin:auto}
 .zd-dialog:not([open]){display:none}.zd-dialog::backdrop{background:#080710bc}.zd-dialog *{box-sizing:border-box}
 .zd-head{position:sticky;top:0;z-index:2;background:var(--zd-main);display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--zd-line);gap:12px}.zd-head h2{font-size:22px;margin:4px 0}.zd-kicker{font-size:10px;font-weight:700;letter-spacing:.15em;color:var(--zd-accent)}
@@ -68,7 +30,7 @@
 :root[data-zd-theme]:not([data-zd-theme="legacy"]) #zeon-mobile-root .zm-eyebrow{color:var(--zd-accent)}
 :root[data-zd-theme]:not([data-zd-theme="legacy"]) #workspace .text-messages .message>div{background:var(--zd-panel);border-color:var(--zd-line)}
 :root[data-zd-theme]:not([data-zd-theme="legacy"]) #workspace .text-messages .message.own>div{background:var(--zd-selected);border-color:var(--zd-line)}
-.app-shell .topbar #zdOpen{width:34px;height:34px}
+
 .app-shell .topbar #channelName{max-width:100%}
 }
 
@@ -93,3 +55,6 @@
 :is(.zw-feature,.zw-fx-text,.cv-note-body)[data-zw-font="mono"]{font-family:Consolas,'Courier New',monospace}
 :is(.zw-feature,.zw-fx-text,.cv-note-body)[data-zw-font="soft"]{font-family:'Trebuchet MS',system-ui,sans-serif}
 :is(.zw-feature,.zw-fx-text,.cv-note-body)[data-zw-font="display"]{font-family:Impact,'Arial Black',system-ui,sans-serif}
+
+.zeon-login-mark .zd-brand{width:44px;height:44px}
+#zeon-mobile-root .zm-logo .zd-brand{width:28px;height:28px}
