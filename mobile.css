@@ -582,3 +582,6 @@
     transition:none!important;animation:none!important;scroll-behavior:auto!important
   }
 }
+
+/* Compact mobile header actions can wrap rather than squeeze the brand. */
+@media(pointer:coarse) and (hover:none){#zeon-mobile-root .zm-brand{flex-wrap:wrap}#zeon-mobile-root .zm-brand-identity{flex:1 0 140px}#zeon-mobile-root .zm-brand .zeon-social-open,#zeon-mobile-root .zm-brand .zeon-continuity-open{min-height:36px}#zeon-mobile-root .zm-brand .zm-logo .zd-brand{width:28px;height:28px}}
