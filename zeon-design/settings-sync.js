@@ -28,9 +28,9 @@ function create({invoke,read,apply,status}){
   const after=await invoke('status',{});if(ticket!==epoch||!after?.loggedIn||after.settingsScope!==scope||result?.scope!==scope){ready=false;return;}
   const remote=result.preferences===null?null:normalize(result.preferences);
   if(save){baseline=remote;ready=true;if(rev===revision){dirty=false;apply(remote||snapshot);}tell(dirty?'Novas alterações locais pendentes.':'Preferências sincronizadas.');return;}
-  if(dirty&&!force){tell(same(remote,baseline)?'Alterações locais pendentes. Salve na conta.':'A conta mudou em outro dispositivo. Carregue antes de salvar.');return;}
+  if(dirty&&!force){if(!ready){baseline=remote;ready=true;}tell(same(remote,baseline)?'Alterações locais pendentes. Salve na conta.':'A conta mudou em outro dispositivo. Carregue antes de salvar.');return;}
   if(rev!==revision)return;
-  baseline=remote;ready=true;dirty=false;if(remote)apply(remote);else if(force)apply(normalize(null));tell(remote?'Preferências da conta atualizadas.':'Conta sem preferências salvas. Personalize e salve na conta.');
+  baseline=remote;ready=true;dirty=false;if(remote&&!same(normalize(read()),remote))apply(remote);else if(!remote&&force)apply(normalize(null));tell(remote?'Preferências da conta atualizadas.':'Conta sem preferências salvas. Personalize e salve na conta.');
  }catch(err){tell('Sincronização indisponível: '+String(err?.message||err).slice(0,160));}finally{busy=false;status(null,{ready,dirty,busy});}}
  function changed(){revision++;dirty=true;tell('Alterações locais pendentes. Salve na conta.');}
  function reset(){if(!account&&!ready&&!dirty&&!busy)return;epoch++;account='';baseline=null;ready=false;dirty=false;revision++;apply(normalize(null));tell('Entre na conta para sincronizar.');}
