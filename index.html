@@ -28,6 +28,8 @@
   <script src="zeon-energy-arcs.js" defer></script>
    <script src="zeon-mystic-surface.js" defer></script>
   <script src="zeon-profile-web099.js" defer></script>
+  <link rel="stylesheet" href="zeon-design-w1.css" />
+  <script src="zeon-design-w1.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -65,7 +67,7 @@
           <span class="divider-dot">/</span>
           <span class="crumb-muted" id="channelKind">Texto</span>
         </div>
-        <div class="top-actions"><button type="button" id="signOutBtn" class="small-button" title="Sair da conta">Sair</button>
+        <div class="top-actions"><button type="button" id="zdOpen" title="Aparência e efeitos" aria-label="Aparência e efeitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z"/></svg></button><button type="button" id="signOutBtn" class="small-button" title="Sair da conta">Sair</button>
           <span class="status-pill" id="netStatus"><span class="pulse-dot"></span> Conectando...</span>
           <button id="inviteButton" class="small-button" data-action="invite-message">✉ Chamar por mensagem</button>
           <button id="callChatToggle" class="small-button" data-action="toggle-call-chat" aria-pressed="false">☰ Chat da call</button>
@@ -208,5 +210,19 @@
   </section>
 </div>
 <div id="remoteAudio" hidden aria-hidden="true"></div>
+<dialog id="zdDialog" class="zd-dialog" aria-labelledby="zdTitle">
+<header class="zd-head"><div><div class="zd-kicker">ZEON DESIGN · W1</div><h2 id="zdTitle">Seu espaço, sua atmosfera</h2></div><button type="button" id="zdClose" autofocus>Fechar</button></header>
+<div class="zd-body">
+<section class="zd-section"><h3>Identidade visual</h3><p>Escolha a aparência do Zeon neste dispositivo.</p><div class="zd-themes">
+<button class="zd-theme" type="button" data-theme="violet" aria-pressed="false"><span class="zd-swatch" aria-hidden="true"></span><strong>Violeta</strong></button><button class="zd-theme" type="button" data-theme="tide" aria-pressed="false"><span class="zd-swatch" aria-hidden="true"></span><strong>Maré</strong></button><button class="zd-theme" type="button" data-theme="amber" aria-pressed="false"><span class="zd-swatch" aria-hidden="true"></span><strong>Âmbar</strong></button><button class="zd-theme" type="button" data-theme="legacy" aria-pressed="false"><span class="zd-swatch" aria-hidden="true"></span><strong>Original</strong></button>
+</div></section>
+<section class="zd-section"><h3>Zeon Motion</h3><p>Personalize as microinterações sem alterar chamadas ou vídeo.</p><div class="zd-fields"><label class="zd-field">Estilo<select id="zdPreset"><option value="calm">Suave</option><option value="balanced">Equilibrado</option><option value="swift">Rápido</option></select></label><label class="zd-field">Velocidade (0,5–2×)<input type="range" id="zdSpeed" min=".5" max="2" step=".25"></label></div><label class="zd-check"><input type="checkbox" id="zdEnabled">Ativar movimento da interface</label><button type="button" id="zdDemo">Testar animação</button></section>
+<section class="zd-section"><h3>Zeon FX · Prévia experimental</h3><p>Explore os efeitos localmente. Esta prévia não modifica seu perfil publicado.</p><div class="zd-fx-preview"><canvas id="zdCanvas" aria-hidden="true"></canvas><div class="zd-fx-copy"><strong>Seu espaço, sua atmosfera</strong><small>Prévia de perfil</small></div></div><div class="zd-fields">
+<label class="zd-field">Efeito<select id="zdEffect"><option value="aurora">Aurora</option><option value="fire">Chama Natural</option><option value="mystic">Chama Mística</option><option value="electric">Eletricidade</option><option value="orbit">Órbita</option><option value="nature">Jardim astral</option><option value="none">Sem efeito</option></select></label>
+<label class="zd-field">Borda<select id="zdBorderMode"><option value="glow">Luminosa</option><option value="metal">Metálica</option><option value="none">Sem borda</option></select></label>
+<label class="zd-field">Cor principal<input type="color" id="zdPrimary"></label><label class="zd-field">Iluminação<input type="color" id="zdSecondary"></label>
+<label class="zd-field">Intensidade<input type="range" id="zdIntensity" min="0" max="100" step="5"></label><label class="zd-field">Velocidade<input type="range" id="zdFxSpeed" min="0" max="200" step="5"></label>
+<label class="zd-field">Partículas<input type="range" id="zdDensity" min="0" max="100" step="5"></label><label class="zd-field">Desempenho<select id="zdMode"><option value="auto">Adaptativo</option><option value="eco">Econômico · 30 FPS</option><option value="high">Alta qualidade · até 60 FPS</option></select></label></div><p id="zdMetrics">Prévia estática</p></section>
+<footer class="zd-foot"><span role="status" id="zdStatus">Preferências locais.</span><button type="button" id="zdReset">Restaurar padrões</button></footer></div></dialog>
 </body>
 </html>
