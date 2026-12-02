@@ -56,7 +56,7 @@ async function auth(method){const email=$('#accountEmail').value,password=$('#ac
 $('#loginForm').addEventListener('submit',e=>{e.preventDefault();void task(()=>auth('signIn'));});
 $('#signupBtn').addEventListener('click',()=>void task(()=>auth('signUp')));
 $('#signOutBtn').addEventListener('click',()=>void task(async()=>{await leaveVoice();await window.ZeonSocial?.disconnect();await api('signOut');await showAuth();}));
-$('#changeBackendBtn').addEventListener('click',()=>authGate('setup'));
+$('#changeBackendBtn').addEventListener('click',()=>void task(async()=>{await leaveVoice();authGate('setup');}));
 async function loadGroups(){const before=S.group;S.groups=await api('groups');
  S.group=S.groups.some(g=>g.id===before)?before:S.groups[0]?.id||null;
  await selectGroup(S.group,false);renderGroups();}
@@ -333,12 +333,12 @@ function setupRoom(room,lib){const update=()=>{if(S.room===room){renderWorkspace
  room.on(lib.RoomEvent.Disconnected,()=>{if(S.room===room){S.room=null;S.joinedVoice=null;S.focus=false;setConnection('DESCONECTADO');render();void continuity?.release(false).catch(e=>console.warn('[Zeon continuidade]',e?.message));popup('Chamada encerrada.');}});
 }
 async function leaveVoice(offer=false,internal=false){
- if(leavingVoice||(!internal&&S.connecting)||S.busy)throw Error('Aguarde a operação de mídia atual.');
+ if(leavingVoice||(!internal&&S.connecting)||(offer&&S.busy))throw Error('Aguarde a operação de mídia atual.');
  if(offer&&!S.room)throw Error('Nenhuma chamada local para transferir.');
  leavingVoice=true;const room=S.room;S.room=null;S.joinedVoice=null;S.focus=false;
  try{if($('#capturePicker').open)$('#capturePicker').close();if(room)await room.disconnect();
- await continuity?.release(offer===true);hidePersonVolumePanel();$('#remoteAudio').replaceChildren();detach();renderDock();syncFloat();if(offer)render();}
- finally{leavingVoice=false;continuity?.render();}}
+ await continuity?.release(offer===true);}
+ finally{leavingVoice=false;hidePersonVolumePanel();$('#remoteAudio').replaceChildren();detach();renderDock();syncFloat();if(offer)render();continuity?.render();}}
 async function requestPermission(kind){const r=await window.desktop.ensureMediaPermission(kind);return !!r?.granted;}
 async function setMedia(kind){const room=S.room;if(!room||S.busy)return;S.busy=true;
  try{const p=room.localParticipant;
