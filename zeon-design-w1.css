@@ -53,3 +53,21 @@
 .zd-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--zd-muted);font-size:12px}
 @media(max-width:520px){.zd-head{padding:15px}.zd-body{padding:12px;gap:12px}.zd-section{padding:12px}.zd-themes{grid-template-columns:repeat(2,minmax(0,1fr))}.zd-foot{align-items:flex-start;flex-direction:column}.zd-head h2{font-size:20px}}
 @media(prefers-reduced-motion:reduce){#zdOpen,.zd-dialog button{transition:none!important;animation:none!important}}
+
+/* Dedicated mobile home is kept intact; only its palette changes. */
+#zdMobileOpen{display:grid;place-items:center;width:39px;height:39px;flex:none;margin-left:auto;color:var(--zd-accent);background:var(--zd-raised);border:1px solid var(--zd-line);border-radius:12px;cursor:pointer}
+#zdMobileOpen svg{width:21px;height:21px;pointer-events:none}
+#zdMobileOpen:focus-visible{outline:2px solid var(--zd-accent);outline-offset:2px}
+@media(pointer:coarse) and (hover:none){
+:root[data-zd-theme]:not([data-zd-theme="legacy"]){--zm-bg:var(--zd-main);--zm-panel:var(--zd-panel);--zm-panel-hover:var(--zd-raised);--zm-edge:var(--zd-line);--zm-purple:var(--zd-accent);--zm-light:var(--zd-text);--zm-muted:var(--zd-muted)}
+:root[data-zd-theme]:not([data-zd-theme="legacy"]) #zeon-mobile-root :is(.zm-home,.zm-bottom-nav){background:var(--zd-main);border-color:var(--zd-line);color:var(--zd-text)}
+:root[data-zd-theme]:not([data-zd-theme="legacy"]) #zeon-mobile-root :is(.zm-item,.zm-search,.zm-action,.zm-empty,.zm-new){background:var(--zd-panel);border-color:var(--zd-line);color:var(--zd-text)}
+:root[data-zd-theme]:not([data-zd-theme="legacy"]) #zeon-mobile-root :is(.zm-logo,.zm-avatar,.zm-item.zm-selected,.zm-bottom-nav button[aria-current=page],.zm-action.zm-primary){background:var(--zd-selected);border-color:var(--zd-accent);color:var(--zd-accent)}
+:root[data-zd-theme]:not([data-zd-theme="legacy"]) #zeon-mobile-root :is(.zm-heading p,.zm-item-desc,.zm-brand small,.zm-item-side){color:var(--zd-muted)}
+:root[data-zd-theme]:not([data-zd-theme="legacy"]) #zeon-mobile-root :is(.zm-heading h1,.zm-brand strong,.zm-item-name){color:var(--zd-text)}
+:root[data-zd-theme]:not([data-zd-theme="legacy"]) #zeon-mobile-root .zm-eyebrow{color:var(--zd-accent)}
+:root[data-zd-theme]:not([data-zd-theme="legacy"]) #workspace .text-messages .message>div{background:var(--zd-panel);border-color:var(--zd-line)}
+:root[data-zd-theme]:not([data-zd-theme="legacy"]) #workspace .text-messages .message.own>div{background:var(--zd-selected);border-color:var(--zd-line)}
+.app-shell .topbar #zdOpen{width:34px;height:34px}
+.app-shell .topbar #channelName{max-width:100%}
+}
