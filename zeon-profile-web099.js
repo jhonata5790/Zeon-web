@@ -4,7 +4,7 @@
 (() => {
  const $=(q,b=document)=>b.querySelector(q), $$=(q,b=document)=>Array.from(b.querySelectorAll(q));
  const layouts=['mosaic','classic','minimal'],themes=['default','fire-natural','fire-mystic','fx'],fx=['none','fire','bloom','ice','electric','magic'];
- const def=()=>({layout:'mosaic',theme:'default',intensity:65,nameFx:'none',nameFont:'default',feature:'',featureFx:'none',featureWord:'',notes:{}});
+ const def=()=>({layout:'mosaic',theme:'default',intensity:65,nameFx:'none',nameFont:'default',feature:'',featureFx:'none',featureWord:'',notes:{},fx:window.ZeonProfileFXConfig.normalize(null)});
  const safe=(p)=>({layout:layouts.includes(p?.layout)?p.layout:'mosaic',theme:themes.includes(p?.theme)?p.theme:'default',
   intensity:Math.max(0,Math.min(100,Number(p?.intensity??65)||0)),nameFx:fx.includes(p?.nameFx)?p.nameFx:'none',
   nameFont:['default','modern','serif','mono','soft','display'].includes(p?.nameFont)?p.nameFont:'default',feature:String(p?.feature||'').slice(0,180),
@@ -129,7 +129,7 @@
  }
  function fxspan(text,kind){const e=document.createElement('span');e.className='zw-fx-text';e.dataset.zwFx=kind;e.append(document.createTextNode(text));const cv=document.createElement('canvas');cv.setAttribute('aria-hidden','true');e.append(cv);return e;}
  function titleFx(p,c){const h=$('.cv-identity h2',p);if(!h)return;const txt=h.textContent;if(c.nameFx==='none'){if($('.zw-fx-text',h))h.textContent=txt;return;}
-  if(!$('.zw-fx-text',h)){h.replaceChildren(fxspan(txt,c.nameFx));}}
+  if($('.zw-fx-text',h)?.dataset.zwFx!==c.nameFx){h.replaceChildren(fxspan(txt,c.nameFx));}}
  function featureFx(p,c){const hero=$('.cv-hero-content',p);if(!hero)return;let el=$('.zw-feature',hero);
   if(!c.feature){el?.remove();return;}
   if(!el){el=document.createElement('div');el.className='zw-feature';hero.append(el);}
