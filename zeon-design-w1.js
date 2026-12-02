@@ -1,6 +1,6 @@
 'use strict';
 /* W1: port of the Phase 8 appearance palette and motion tokens, with a local-only FX preview.
-   No account, profile, messaging or media APIs are touched. */
+   S3 shares only account theme and motion; FX preview remains local. */
 (()=>{
 const root=document.documentElement,$=id=>document.getElementById(id),dialog=$('zdDialog'),open=$('zdOpen');
 if(!dialog||!open)return;
@@ -10,7 +10,7 @@ const effects={aurora:['#49d5d1','#8a74ff'],fire:['#ff6127','#ffd08a'],mystic:['
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),num=(v,d,a,b)=>typeof v==='number'&&Number.isFinite(v)?clamp(v,a,b):d,hex=(v,d)=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:d;
 function defaults(){return {theme:'violet',preset:'balanced',speed:1,enabled:true,effect:'aurora',primary:effects.aurora[0],secondary:effects.aurora[1],intensity:65,fxSpeed:100,density:55,border:'glow',mode:'auto'};}
 function normalize(raw){const d=defaults(),v=raw&&typeof raw==='object'?raw:{},effect=own(effects,v.effect)?v.effect:d.effect;return {theme:['violet','tide','amber','legacy'].includes(v.theme)?v.theme:d.theme,preset:own(motionPresets,v.preset)?v.preset:d.preset,speed:num(v.speed,1,.5,2),enabled:v.enabled!==false,effect,primary:hex(v.primary,effects[effect][0]),secondary:hex(v.secondary,effects[effect][1]),intensity:num(v.intensity,65,0,100),fxSpeed:num(v.fxSpeed,100,0,200),density:num(v.density,55,0,100),border:['none','glow','metal'].includes(v.border)?v.border:'glow',mode:['auto','eco','high'].includes(v.mode)?v.mode:'auto'};}
-let state=defaults();try{state=normalize(JSON.parse(localStorage.getItem(key)||'null'));}catch{}
+let cloud=null,state=defaults();try{state=normalize(JSON.parse(localStorage.getItem(key)||'null'));}catch{}
 const active=new Set();
 function moving(){return state.enabled&&!reduced.matches&&!document.hidden;}
 function animate(el,kind){if(!el||!moving()||!el.animate)return;const p=motionPresets[state.preset];const frames=kind==='fade'?[{opacity:.4},{opacity:1}]:[{opacity:0,transform:'translateY(8px) scale(.98)'},{opacity:1,transform:'none'}];const a=el.animate(frames,{duration:p[kind==='fade'?0:1]/state.speed,easing:p[2]});active.add(a);a.finished.then(()=>active.delete(a),()=>active.delete(a));}
@@ -23,13 +23,13 @@ let preview=null,metricsTimer=0;
 function stop(){if(metricsTimer)clearInterval(metricsTimer);metricsTimer=0;preview?.destroy();preview=null;}
 function report(){if(!preview)return;const d=window.ZeonFX.diagnostics();$('zdMetrics').textContent='Limite: '+d.targetFPS+' FPS · desenho: '+d.drawMs.toFixed(2)+' ms · buffers: '+d.estimatedCanvasMiB.toFixed(2)+' MiB';}
 function refresh(){if(!dialog.open){stop();return;}if(!preview){preview=new window.ZeonFX.Engine();preview.attach(canvas);preview.attach(borderCanvas,'border');metricsTimer=setInterval(report,500);}window.ZeonFX.setMode(state.mode);preview.set({...state,speed:state.fxSpeed,quality:'auto'});report();}
-function show(){if(dialog.open)return;dialog.showModal();sync();refresh();animate(dialog,'enter');}
+function show(){if(dialog.open)return;void cloud?.refresh();dialog.showModal();sync();refresh();animate(dialog,'enter');}
 open.addEventListener('click',show);
 const mobileHeader=document.querySelector('#zeon-mobile-root .zm-brand');if(mobileHeader){const b=open.cloneNode(true);b.id='zdMobileOpen';mobileHeader.insertBefore(b,mobileHeader.querySelector('#zmNew'));b.addEventListener('click',show);}
 $('zdClose').addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{stop();canvas.width=1;canvas.height=1;});
-dialog.querySelectorAll('[data-theme]').forEach(b=>b.addEventListener('click',()=>{state.theme=b.dataset.theme;apply();sync();save();}));
-for(const [id,k] of Object.entries(fields))$(id).addEventListener('input',()=>{const el=$(id);let value=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;if(k==='effect'&&own(effects,value)){state.primary=effects[value][0];state.secondary=effects[value][1];}state=normalize({...state,[k]:value});apply();sync();refresh();save();});
-$('zdDemo').addEventListener('click',()=>animate($('zdDemo'),'enter'));$('zdReset').addEventListener('click',()=>{state=defaults();apply();sync();refresh();save();});
+dialog.querySelectorAll('[data-theme]').forEach(b=>b.addEventListener('click',()=>{state.theme=b.dataset.theme;apply();sync();save();cloud?.changed();}));
+for(const [id,k] of Object.entries(fields))$(id).addEventListener('input',()=>{const el=$(id);let value=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;if(k==='effect'&&own(effects,value)){state.primary=effects[value][0];state.secondary=effects[value][1];}state=normalize({...state,[k]:value});apply();sync();refresh();save();if(['preset','speed','enabled'].includes(k))cloud?.changed();});
+$('zdDemo').addEventListener('click',()=>animate($('zdDemo'),'enter'));$('zdReset').addEventListener('click',()=>{state=defaults();apply();sync();refresh();save();cloud?.changed();});
 const title=$('channelName');if(title){let previous=title.textContent;new MutationObserver(()=>{if(previous!==title.textContent){previous=title.textContent;animate(title,'fade');}}).observe(title,{childList:true,characterData:true,subtree:true});}
 
 reduced.addEventListener('change',()=>{apply();refresh();});document.addEventListener('visibilitychange',()=>{apply();refresh();});window.addEventListener('pagehide',stop);
@@ -54,4 +54,11 @@ window.ZeonW1ProfileFX=Object.freeze({mount:mountProfile,dispose:stopProfile});
 window.addEventListener('pagehide',stopProfile);
 
 window.ZeonFX.setMode(state.mode);apply();sync();
+if(window.ZeonSettingsSync&&$('zdCloudSave')){
+ cloud=window.ZeonSettingsSync.create({invoke:(c,a)=>window.desktop.onlineInvoke(c,a),read:()=>({theme:state.theme,motion:{preset:state.preset,speed:state.speed,enabled:state.enabled}}),apply:v=>{state={...state,theme:v.theme,...v.motion};apply();sync();},status:(msg,flags)=>{if(msg)$('zdCloudStatus').textContent=msg;$('zdCloudSave').disabled=!flags.ready||!flags.dirty||flags.busy;$('zdCloudReload').disabled=flags.busy;}});
+ $('zdCloudSave').addEventListener('click',()=>void cloud.save());$('zdCloudReload').addEventListener('click',()=>void cloud.reload());
+ const gate=$('authGate'),refreshAccount=()=>{if(gate&&!gate.hidden){cloud.reset();return;}if(!document.hidden)void cloud.refresh();};
+ if(gate)new MutationObserver(refreshAccount).observe(gate,{attributes:true,attributeFilter:['hidden']});
+ window.addEventListener('focus',refreshAccount);document.addEventListener('visibilitychange',refreshAccount);const timer=setInterval(refreshAccount,30000);window.addEventListener('pagehide',()=>clearInterval(timer));refreshAccount();
+}
 })();
