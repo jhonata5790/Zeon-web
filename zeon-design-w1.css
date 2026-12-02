@@ -71,3 +71,12 @@
 .app-shell .topbar #zdOpen{width:34px;height:34px}
 .app-shell .topbar #channelName{max-width:100%}
 }
+
+/* S1: remote FX composition uses independent canvases in the profile banner. */
+.cv-banner .zd-shared-profile-fx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1}
+.cv-banner :is(.zw-pill,.cv-banner-label,.cv-banner-edit){z-index:3}
+[data-sync-fx-panel][hidden]{display:none!important}
+[data-sync-fx-panel] fieldset{display:grid;gap:10px;min-width:0;margin:0;padding:12px;border:1px solid var(--zd-line);border-radius:10px}
+[data-sync-fx-panel] legend{color:var(--zd-accent);font-weight:600}
+[data-sync-fx-panel] :is(input[type=color],input[type=number]){width:100%;min-width:0;color:var(--zd-text);background:var(--zd-main);border:1px solid var(--zd-line);border-radius:7px;padding:5px}
+@media(max-width:700px){[data-sync-fx-panel]{grid-template-columns:minmax(0,1fr)!important}}
