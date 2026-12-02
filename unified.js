@@ -45,7 +45,7 @@ function authGate(stage){
  $('.app-shell').classList.toggle('auth-locked',stage!=='ready');
  document.dispatchEvent(new CustomEvent('zeon:web-auth'));
 }
-async function showAuth(){realtime?.stop();clearInterval(S.poll);S.status=null;S.messageCache={};lastDirectorySync=0;DM?.reset();authGate('loading');S.status=await api('status');
+async function showAuth(){continuity?.reset();realtime?.stop();clearInterval(S.poll);S.status=null;S.messageCache={};lastDirectorySync=0;DM?.reset();authGate('loading');S.status=await api('status');
  if(!S.status.configured){authGate('setup');setConnection('CONFIGURAR ONLINE');return;}
  if(!S.status.loggedIn){authGate('login');setConnection('DESCONECTADO');return;}
  authGate('ready');setConnection('ONLINE',true);await loadGroups();void task(()=>DM.tick());}
@@ -278,7 +278,7 @@ function renderCallChat(){const enabled=!!(!DM?.active()&&S.chatOpen&&channel()?
 let syncRunning=false,lastDirectorySync=0,queuedSync=false,queuedDirectory=false;
 const realtime=window.ZeonRealtimeSync?.create({ticket:scope=>api('syncTicket',{scope}),onChange:kinds=>{
  if(!S.status?.loggedIn||!$('#authGate').hidden)return;
- const all=kinds.includes('all');if(all||kinds.includes('social'))window.dispatchEvent(new Event('zeon:social-invalidated'));if(all||kinds.includes('profile'))window.dispatchEvent(new Event('zeon:profile-invalidated'));
+ const all=kinds.includes('all');if(all||kinds.includes('call'))window.dispatchEvent(new Event('zeon:call-invalidated'));if(all||kinds.includes('social'))window.dispatchEvent(new Event('zeon:social-invalidated'));if(all||kinds.includes('profile'))window.dispatchEvent(new Event('zeon:profile-invalidated'));
  void syncTick(all||kinds.includes('directory'));
 },onState:value=>{const n=$('#netStatus');if(n)n.title=value==='connected'?'Sincronização por eventos ativa · consultas de segurança mantidas':value==='fallback'?'Sincronização por consultas periódicas':'Sincronização da conta';}});
 async function refreshDirectory(){
@@ -304,29 +304,41 @@ async function refreshMessages(){if(DM?.active()||S.refreshing||!S.status?.logge
  if(active===S.channel&&$('#textMessages'))drawMessages($('#textMessages'),S.messageCache[active]);if(chat===S.joinedVoice)renderCallChat();}
  finally{S.refreshing=false;}}
 async function sendMessage(channelId,text){if(!text?.trim())return;await api('sendMessage',{channelId,text});await refreshMessages();}
+let leavingVoice=false;
+const continuity=window.ZeonCallContinuityUI?.create({invoke:api,local:()=>({active:!!S.room,busy:S.connecting||S.busy||leavingVoice}),notice:popup,leave:offer=>leaveVoice(offer),join:async(groupId,channelId)=>{
+ if(S.room||S.connecting||leavingVoice)throw Error('Encerre a chamada local primeiro.');
+ await loadGroups();if(!S.groups.some(g=>g.id===groupId))throw Error('Grupo indisponível.');await selectGroup(groupId);const target=S.channels.find(c=>c.id===channelId&&c.type==='voice');if(!target)throw Error('Canal indisponível.');await selectChannel(target.id);
+}});
 async function joinVoice(c){if(!LK())throw Error('Motor WebRTC direto indisponível. Atualize a página.');
- await leaveVoice();S.connecting=true;renderWorkspace();
+ if(S.connecting||leavingVoice||S.busy)throw Error('Aguarde a operação de chamada atual.');
+ S.connecting=true;let room=null,claimed=false;renderWorkspace();
  try{
+  await leaveVoice(false,true);if(!continuity)throw Error('Núcleo de continuidade indisponível.');await continuity.claim(c.id);claimed=true;
   const credentials=await api('p2pSession',{channelId:c.id});
-  const lib=LK(),room=new lib.Room();
+  const lib=LK();room=new lib.Room();
   setupRoom(room,lib);
   await room.connect({...credentials,channelId:c.id,name:displayName(),refresh:()=>api('p2pSession',{channelId:c.id})});
   S.room=room;S.joinedVoice=c.id;S.focus=false;
   room.on('NetworkIssue',err=>popup('Conexão direta: '+(err?.message||'Falha de rede.')));
   try{await room.startAudio();}catch{popup('Toque no Zeon para liberar o áudio.');}
   setConnection('NA CHAMADA · P2P',true);render();popup('Conectado a '+c.name+' (P2P)');
- }catch(err){S.room=null;S.joinedVoice=null;setConnection('ONLINE',true);throw err;}
- finally{S.connecting=false;renderWorkspace();}
+ }catch(err){S.room=null;S.joinedVoice=null;try{if(room)await room.disconnect();if(claimed)await continuity.release(false);}catch(cleanup){console.warn('[Zeon continuidade]',cleanup?.message);}setConnection('ONLINE',true);throw err;}
+ finally{S.connecting=false;renderWorkspace();continuity?.render();}
 }
 function setupRoom(room,lib){const update=()=>{if(S.room===room){renderWorkspace();renderDock();syncFloat();}};
  for(const name of ['ParticipantConnected','ParticipantDisconnected','TrackSubscribed','TrackUnsubscribed','TrackPublished','TrackUnpublished','LocalTrackPublished','LocalTrackUnpublished','TrackMuted','TrackUnmuted','ActiveSpeakersChanged']){
  const ev=lib.RoomEvent[name];if(ev)room.on(ev,update);}
  room.on(lib.RoomEvent.TrackSubscribed,(t,pub,person)=>{if(t.kind===lib.Track.Kind.Audio){const el=t.attach();el.autoplay=true;el.dataset.remoteAudio='1';el.dataset.personId=person?.identity||'';el.dataset.audioSource=pub?.source===lib.Track.Source.ScreenShareAudio?'screen-share':'microphone';if(prefs.speakerId)el.setSinkId?.(prefs.speakerId).catch?.(()=>{});$('#remoteAudio')?.append(el);applyPersonAudioLevels();}});
  room.on(lib.RoomEvent.TrackUnsubscribed,(t)=>{if(t.kind===lib.Track.Kind.Audio){try{for(const el of t.detach())el.remove();}catch{}}});
- room.on(lib.RoomEvent.Disconnected,()=>{if(S.room===room){S.room=null;S.joinedVoice=null;S.focus=false;setConnection('DESCONECTADO');render();popup('Chamada encerrada.');}});
+ room.on(lib.RoomEvent.Disconnected,()=>{if(S.room===room){S.room=null;S.joinedVoice=null;S.focus=false;setConnection('DESCONECTADO');render();void continuity?.release(false).catch(e=>console.warn('[Zeon continuidade]',e?.message));popup('Chamada encerrada.');}});
 }
-async function leaveVoice(){const room=S.room;S.room=null;S.joinedVoice=null;S.focus=false;
- if(room)await room.disconnect();hidePersonVolumePanel();$('#remoteAudio').replaceChildren();detach();renderDock();syncFloat();}
+async function leaveVoice(offer=false,internal=false){
+ if(leavingVoice||(!internal&&S.connecting)||S.busy)throw Error('Aguarde a operação de mídia atual.');
+ if(offer&&!S.room)throw Error('Nenhuma chamada local para transferir.');
+ leavingVoice=true;const room=S.room;S.room=null;S.joinedVoice=null;S.focus=false;
+ try{if($('#capturePicker').open)$('#capturePicker').close();if(room)await room.disconnect();
+ await continuity?.release(offer===true);hidePersonVolumePanel();$('#remoteAudio').replaceChildren();detach();renderDock();syncFloat();if(offer)render();}
+ finally{leavingVoice=false;continuity?.render();}}
 async function requestPermission(kind){const r=await window.desktop.ensureMediaPermission(kind);return !!r?.granted;}
 async function setMedia(kind){const room=S.room;if(!room||S.busy)return;S.busy=true;
  try{const p=room.localParticipant;
@@ -352,7 +364,7 @@ function renderSources(){const sources=S.sources.filter(s=>s.type===S.sourceKind
  document.querySelectorAll('.capture-tab').forEach(b=>b.classList.toggle('active',b.dataset.type===S.sourceKind));
  $('#captureQualityStatus').textContent=S.source?`Selecionado: ${S.source.name}`:'Selecione um monitor ou janela.';
 }
-async function startShare(){if(!S.room||!S.source)return;
+async function startShare(){if(!S.room||!S.source||S.busy)return;const room=S.room;S.busy=true;try{
  const allowed=compat.shareResolutionAllowed(S.source,prefs.shareResolution);if(allowed===false)throw Error('A resolução selecionada é maior que a fonte. Reduza a qualidade.');
  const chosen=await window.desktop.chooseCaptureSource(S.source.id);if(!chosen)throw Error('Fonte indisponível.');
  const dim=shareQual.PROFILES[prefs.shareResolution];$('#capturePicker').close();
@@ -361,9 +373,10 @@ async function startShare(){if(!S.room||!S.source)return;
  const fps=[15,30,60].includes(Number(prefs.shareFps))?Number(prefs.shareFps):30;
  const baseBitrate=dim.height<=480?1600000:dim.height<=720?2500000:dim.height<=1080?4000000:6000000;
  const maxBitrate=Math.round(baseBitrate*(fps===60?1.5:fps===15?0.7:1));
- await S.room.localParticipant.setScreenShareEnabled(true,
+ if(S.room!==room)return;await room.localParticipant.setScreenShareEnabled(true,
   {resolution:{width:dim.width,height:dim.height,frameRate:fps},contentHint:'motion'},
   {degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate}});
+ }finally{S.busy=false;continuity?.render();}
 }
 let modalKind=null;
 function openModal(kind){modalKind=kind;const d=$('#modal');$('#modalInput').value='';
@@ -628,7 +641,7 @@ async function initConsivoDebug(){
 }
 void initConsivoDebug();
 
-window.addEventListener('beforeunload',()=>{realtime?.stop();clearInterval(S.poll);stopPeer();stopMicTest();void leaveVoice();});
+window.addEventListener('beforeunload',()=>{realtime?.stop();clearInterval(S.poll);stopPeer();stopMicTest();void leaveVoice().catch(()=>{});});
 // Adaptador Web Mobile, sem substituir a lógica de mensagens privadas ou canais.
 window.ZeonMobileAdapter=Object.freeze({
  snapshot:()=>({
