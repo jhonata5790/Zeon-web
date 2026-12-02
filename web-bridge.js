@@ -114,33 +114,7 @@
       avatar_path:mediaPath(data.avatar_path,'avatar'),banner_path:mediaPath(data.banner_path,'banner'),profile_cards:cards,updated_at:new Date().toISOString()};
   }
   // Visible profile presentation only. Validate independently of the UI.
-  function cleanAppearance(source){
-    const s=source&&typeof source==='object'&&!Array.isArray(source)?source:{};
-    const fonts=new Set(['default','modern','serif','mono','soft','display']);
-    const effects=new Set(['none','fire','ice','magic','electric','bloom']);
-    const layouts=new Set(['mosaic','classic','minimal']);
-    const themes=new Set(['default','fire-natural','fire-mystic']);
-    const allow=(val,values,fallback)=>values.has(val)?val:fallback;
-    const take=(val,n)=>String(val??'').slice(0,n);
-    const strength=Number.isFinite(Number(s.themeIntensity))?Math.max(0,Math.min(100,Math.round(Number(s.themeIntensity)))):68;
-    const marks=(input)=>(Array.isArray(input)?input:[]).slice(0,6).map(x=>({
-      text:take(x?.text,48),occurrence:Math.max(0,Math.min(30,Math.trunc(Number(x?.occurrence)||0))),
-      font:allow(x?.font,fonts,'default'),effect:allow(x?.effect,effects,'none')
-    })).filter(x=>x.text.trim()&&x.effect!=='none');
-    const notes={};
-    if(s.noteStyles&&typeof s.noteStyles==='object'&&!Array.isArray(s.noteStyles)){
-      for(const [key,note] of Object.entries(s.noteStyles).slice(0,16)){
-        if(!/^note_[a-z0-9_-]{3,52}$/i.test(key))continue;
-        const font=allow(note?.font,fonts,'default'),m=marks(note?.marks);
-        if(font!=='default'||m.length)notes[key]={font,marks:m};
-      }
-    }
-    return {schema:1,layout:allow(s.layout,layouts,'mosaic'),headline:take(s.headline,90),
-      theme:allow(s.theme,themes,'default'),themeIntensity:strength,
-      nameFont:allow(s.nameFont,fonts,'default'),nameEffect:allow(s.nameEffect,effects,'none'),
-      featureText:take(s.featureText,180),featureFont:allow(s.featureFont,fonts,'default'),
-      featureMarks:marks(s.featureMarks),noteStyles:notes};
-  }
+  function cleanAppearance(source){return window.ZeonAppearance.normalize(source);}
     async function uploadProfileImage(args){
     await ensureSession();
     const kind=['avatar','banner'].includes(args.kind)?args.kind:null;
