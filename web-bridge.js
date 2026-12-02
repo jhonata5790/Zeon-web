@@ -29,9 +29,10 @@
     try{const raw=loadSaved(SESSION_KEY);if(raw?.access_token&&raw?.refresh_token)session=raw;}catch{}
   })();
 
-  async function request(route,{method='GET',body=null,authorize=false,headers={},rawBody=null,timeout=15000}={}) {
+  async function request(route,{method='GET',body=null,authorize=false,headers={},rawBody=null,timeout=15000,expectedScope=null}={}) {
     if(!config)throw Error('Configure o projeto Supabase para continuar.');
     if(authorize)await ensureSession();
+    if(expectedScope!==null&&settingsScope()!==expectedScope)throw Error('A conta mudou.');
     const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),timeout);
     try {
       const response=await fetch(config.url+route,{
@@ -71,7 +72,8 @@
     }
     return refreshPromise;
   }
-  function publicSession(){return {loggedIn:!!session?.access_token,configured:!!config,
+  function settingsScope(){return config?.url&&session?.user?.id?config.url+'|'+session.user.id:'';}
+  function publicSession(){return {settingsScope:settingsScope(),loggedIn:!!session?.access_token,configured:!!config,
     email:session?.user?.email||'',userId:session?.user?.id||'',persistent:true};}
   function mediaBase(){return config.url+'/storage/v1/object/public/consivo-profile-media/';}
   function requireUUID(value,label='Identificador') {if(!uuid(value))throw Error(label+' inválido.');return value;}
@@ -196,6 +198,7 @@
       if(!found?.length)throw Error('Você não tem acesso a este canal de voz.');
       return {url:config.url,key:config.key,accessToken:session.access_token,userId:session.user.id};
     }
+    if(command==='settingsRead'||command==='settingsSave')return window.ZeonSettingsSync.run(command,arg,request,settingsScope);
     if(command==='profileAppearanceRead'){
       await ensureSession();
       const uid=requireUUID(arg.userId,'Usuário');
