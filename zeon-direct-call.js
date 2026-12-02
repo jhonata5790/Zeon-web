@@ -39,13 +39,16 @@ class Room{
     try{await this.publish(Source.Camera,stream.getVideoTracks()[0]);}catch(e){stream.getTracks().forEach(t=>t.stop());throw e;}
    },
    setScreenShareEnabled:async(on,capture={},encoding={})=>{
-    if(!on){await this.remove(Source.ScreenShareAudio);await this.remove(Source.ScreenShare);return;}
+    if(!on){this.screenEncoding=null;await this.remove(Source.ScreenShareAudio);await this.remove(Source.ScreenShare);return;}
     if(p.isScreenShareEnabled)return;
     const res=capture?.resolution||{},video={};
     if(res.width)video.width={ideal:res.width};if(res.height)video.height={ideal:res.height};if(res.frameRate)video.frameRate=res.frameRate;
     const stream=await navigator.mediaDevices.getDisplayMedia({video,audio:!!capture.audio});
     try{const v=stream.getVideoTracks()[0];if(!v)throw Error('Nenhuma tela foi selecionada.');
+      try{v.contentHint=capture.contentHint||'motion';}catch{}
+      this.screenEncoding={...encoding,screenShareEncoding:{scaleResolutionDownBy:1,...encoding.screenShareEncoding}};
       await this.publish(Source.ScreenShare,v);
+      await Promise.all([...this.peers.values()].map(peer=>this.applyScreen(peer)));
       const audio=stream.getAudioTracks()[0];if(audio)await this.publish(Source.ScreenShareAudio,audio);
       v.addEventListener('ended',()=>{if(p.getTrackPublication(Source.ScreenShare)?.track.mediaStreamTrack===v)void p.setScreenShareEnabled(false);},{once:true});
     }catch(e){stream.getTracks().forEach(t=>t.stop());await p.setScreenShareEnabled(false);throw e;}
@@ -71,6 +74,16 @@ class Room{
    if(failed.length===result.length){this.media.delete(source);this.localParticipant.trackPublications.delete(source);this.flags();throw Error('Falha ao publicar '+source+': '+(failed[0].error?.message||'erro WebRTC'));}
   }
   this.signal({type:'state',sources:[...this.media.keys()]});this.emit(RoomEvent.LocalTrackPublished,pub,this.localParticipant);return pub;
+ }
+ async applyScreen(peer){
+  const enc=globalThis.ZeonSenderEncoding,sender=peer?.transceivers?.[2]?.sender,track=this.media.get(Source.ScreenShare),config=this.screenEncoding;
+  if(!enc||!sender||!track||!config||sender.track!==track||!peer.pc.localDescription||!peer.pc.remoteDescription)return;
+  if(peer.screenApplied===config)return;
+  const valid=()=>!this.closed&&this.peers.get(peer.id)===peer&&this.screenEncoding===config&&this.media.get(Source.ScreenShare)===track&&sender.track===track;
+  if(peer.screenPending===config)return peer.screenTask;
+  peer.screenPending=config;const old=peer.screenTask||Promise.resolve();
+  const task=old.catch(()=>{}).then(async()=>{if(!valid())return;const r=await enc.apply(sender,config);if(valid()&&r.status==='applied')peer.screenApplied=config;}).catch(()=>{}).finally(()=>{if(peer.screenTask===task)peer.screenPending=null;});
+  peer.screenTask=task;return task;
  }
  async remove(source,stop=true){
   const pub=this.localParticipant?.trackPublications.get(source);if(!pub)return;
@@ -133,7 +146,7 @@ class Room{
    const source=sources[index];peer.media.set(source,e.track);this.sync(peer);
    e.track.addEventListener?.('unmute',()=>this.sync(peer));e.track.addEventListener?.('ended',()=>{if(peer.media.get(source)===e.track){peer.media.delete(source);this.sync(peer);}});
   };
-  pc.onconnectionstatechange=()=>{this.emit('NetworkStatus',user,pc.connectionState,pc.iceConnectionState);if(pc.connectionState==='failed')this.emit('NetworkIssue',Error('Conexão direta indisponível: esta rede pode precisar de TURN.'));};
+  pc.onconnectionstatechange=()=>{this.emit('NetworkStatus',user,pc.connectionState,pc.iceConnectionState);if(pc.connectionState==='connected')void this.applyScreen(peer);if(pc.connectionState==='failed')this.emit('NetworkIssue',Error('Conexão direta indisponível: esta rede pode precisar de TURN.'));};
    pc.oniceconnectionstatechange=()=>this.emit('NetworkStatus',user,pc.connectionState,pc.iceConnectionState);
   if(this.id<peer.id)void this.offer(peer);
  }
@@ -162,9 +175,9 @@ class Room{
     }
     for(const e of peer.pendingTrackEvents.splice(0))peer.pc.ontrack?.(e);
     await this.flush(peer);await peer.pc.setLocalDescription(await peer.pc.createAnswer());
-    this.signal({to:peer.id,type:'answer',sdp:peer.pc.localDescription});this.resendCandidates(peer);this.stateTo(peer);
+    this.signal({to:peer.id,type:'answer',sdp:peer.pc.localDescription});this.resendCandidates(peer);this.stateTo(peer);void this.applyScreen(peer);
    }
-   else if(data.type==='answer'&&data.sdp?.type==='answer'){await peer.pc.setRemoteDescription(data.sdp);await this.flush(peer);this.resendCandidates(peer);this.stateTo(peer);}
+   else if(data.type==='answer'&&data.sdp?.type==='answer'){await peer.pc.setRemoteDescription(data.sdp);await this.flush(peer);this.resendCandidates(peer);this.stateTo(peer);void this.applyScreen(peer);}
    else if(data.type==='ice'&&data.candidate){if(!peer.pc.remoteDescription)peer.pending.push(data.candidate);else await peer.pc.addIceCandidate(data.candidate);}
    else if(data.type==='state'&&Array.isArray(data.sources)){peer.flags=new Set(data.sources.filter(s=>sources.includes(s)));this.sync(peer);}
   }catch(e){console.warn('[Zeon Direct] Negociação:',e?.message);this.emit('NetworkIssue',e);}
@@ -186,7 +199,7 @@ class Room{
    const tr=peer.transceivers[sources.indexOf(source)],media=peer.media.get(source)||tr?.receiver.track;
    const h={connection:peer.pc.connectionState||'unknown',ice:peer.pc.iceConnectionState||'unknown',trackState:media?.readyState||'missing',muted:!!media?.muted,announced:peer.flags.has(source),framesDecoded:null,bytesReceived:null,packetsReceived:null};
    try{
-    const reports=await (typeof tr?.receiver?.getStats==='function'?tr.receiver.getStats():peer.pc.getStats());
+    const read=globalThis.ZeonMediaM18?.readStats;const side=typeof tr?.receiver?.getStats==='function'?tr.receiver:peer.pc;let watchdog;const reports=await Promise.race([read?read(side):side.getStats(),new Promise(resolve=>{watchdog=setTimeout(()=>resolve(null),900);})]).finally(()=>clearTimeout(watchdog));if(!reports)return h;
     let inbound;reports.forEach(v=>{if(v.type==='inbound-rtp'&&!v.isRemote&&(v.kind||v.mediaType)==='video'&&(!inbound||v.mid===tr?.mid||v.trackIdentifier===media?.id))inbound=v;});
     if(inbound){h.framesDecoded=inbound.framesDecoded??null;h.bytesReceived=inbound.bytesReceived??null;h.packetsReceived=inbound.packetsReceived??null;
     h.framesReceived=inbound.framesReceived??null;h.packetsLost=inbound.packetsLost??null;
