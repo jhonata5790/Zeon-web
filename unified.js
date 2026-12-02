@@ -45,7 +45,7 @@ function authGate(stage){
  $('.app-shell').classList.toggle('auth-locked',stage!=='ready');
  document.dispatchEvent(new CustomEvent('zeon:web-auth'));
 }
-async function showAuth(){clearInterval(S.poll);S.messageCache={};lastDirectorySync=0;DM?.reset();authGate('loading');S.status=await api('status');
+async function showAuth(){clearInterval(S.poll);S.status=null;S.messageCache={};lastDirectorySync=0;DM?.reset();authGate('loading');S.status=await api('status');
  if(!S.status.configured){authGate('setup');setConnection('CONFIGURAR ONLINE');return;}
  if(!S.status.loggedIn){authGate('login');setConnection('DESCONECTADO');return;}
  authGate('ready');setConnection('ONLINE',true);await loadGroups();void task(()=>DM.tick());}
@@ -280,7 +280,10 @@ async function refreshDirectory(){
  const session=S.status,groupId=S.group;
  const groups=await api('groups');if(S.status!==session||S.group!==groupId)return;
  const before=JSON.stringify(S.groups);S.groups=groups;if(before!==JSON.stringify(groups))renderGroups();
- if(!groupId||!groups.some(g=>g.id===groupId))return;
+ if(!groupId||!groups.some(g=>g.id===groupId)){
+  if(!S.room&&groupId){S.group=null;S.channels=[];S.role=null;S.channel=null;S.chatOpen=false;renderGroups();if(!DM?.active()){renderChannels();renderHeader();renderWorkspace();}}
+  return;
+ }
  const [channels,role]=await Promise.all([api('channels',{groupId}),api('memberRole',{groupId})]);
  if(S.status!==session||S.group!==groupId)return;
  if(JSON.stringify(S.channels)!==JSON.stringify(channels)||S.role!==role){S.channels=channels;S.role=role;renderChannels();}
