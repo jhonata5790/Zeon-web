@@ -45,7 +45,7 @@ function authGate(stage){
  $('.app-shell').classList.toggle('auth-locked',stage!=='ready');
  document.dispatchEvent(new CustomEvent('zeon:web-auth'));
 }
-async function showAuth(){clearInterval(S.poll);S.status=null;S.messageCache={};lastDirectorySync=0;DM?.reset();authGate('loading');S.status=await api('status');
+async function showAuth(){realtime?.stop();clearInterval(S.poll);S.status=null;S.messageCache={};lastDirectorySync=0;DM?.reset();authGate('loading');S.status=await api('status');
  if(!S.status.configured){authGate('setup');setConnection('CONFIGURAR ONLINE');return;}
  if(!S.status.loggedIn){authGate('login');setConnection('DESCONECTADO');return;}
  authGate('ready');setConnection('ONLINE',true);await loadGroups();void task(()=>DM.tick());}
@@ -275,7 +275,12 @@ function renderCallChat(){const enabled=!!(!DM?.active()&&S.chatOpen&&channel()?
  $('#callChatRoomName').textContent=joinedChannel()?.name||'';
  drawMessages($('#callMessages'),S.messageCache?.[S.joinedVoice]||[]);
 }
-let syncRunning=false,lastDirectorySync=0;
+let syncRunning=false,lastDirectorySync=0,queuedSync=false,queuedDirectory=false;
+const realtime=window.ZeonRealtimeSync?.create({ticket:scope=>api('syncTicket',{scope}),onChange:kinds=>{
+ if(!S.status?.loggedIn||!$('#authGate').hidden)return;
+ const all=kinds.includes('all');if(all||kinds.includes('profile'))window.dispatchEvent(new Event('zeon:profile-invalidated'));
+ void syncTick(all||kinds.includes('directory'));
+},onState:value=>{const n=$('#netStatus');if(n)n.title=value==='connected'?'Sincronização por eventos ativa · consultas de segurança mantidas':value==='fallback'?'Sincronização por consultas periódicas':'Sincronização da conta';}});
 async function refreshDirectory(){
  const session=S.status,groupId=S.group;
  const groups=await api('groups');if(S.status!==session||S.group!==groupId)return;
@@ -288,10 +293,10 @@ async function refreshDirectory(){
  if(S.status!==session||S.group!==groupId)return;
  if(JSON.stringify(S.channels)!==JSON.stringify(channels)||S.role!==role){S.channels=channels;S.role=role;renderChannels();}
 }
-async function syncTick(force=false){if(syncRunning||document.hidden||!S.status?.loggedIn||!$('#authGate').hidden)return;syncRunning=true;
+async function syncTick(force=false){if(document.hidden||!S.status?.loggedIn||!$('#authGate').hidden)return;if(syncRunning){queuedSync=true;queuedDirectory ||= force;return;}syncRunning=true;
  try{const jobs=[refreshMessages(),DM.tick()];if(force||Date.now()-lastDirectorySync>=15000){lastDirectorySync=Date.now();jobs.push(refreshDirectory());}const results=await Promise.allSettled(jobs);for(const r of results)if(r.status==='rejected')console.warn('[Zeon Sync S4]',r.reason?.message);}
- finally{syncRunning=false;}}
-function startPolling(){clearInterval(S.poll);if(S.status?.loggedIn)S.poll=setInterval(()=>void syncTick(),4000);}
+ finally{syncRunning=false;if(queuedSync){const forceNext=queuedDirectory;queuedSync=queuedDirectory=false;queueMicrotask(()=>void syncTick(forceNext));}}}
+function startPolling(){clearInterval(S.poll);if(S.status?.loggedIn){S.poll=setInterval(()=>void syncTick(),4000);realtime?.start(S.status.settingsScope);}}
 window.addEventListener('focus',()=>void syncTick(true));document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncTick(true);});
 async function refreshMessages(){if(DM?.active()||S.refreshing||!S.status?.loggedIn)return;S.refreshing=true;
  const session=S.status,active=channel()?.type==='text'?S.channel:null,chat=S.chatOpen?S.joinedVoice:null;
@@ -623,7 +628,7 @@ async function initConsivoDebug(){
 }
 void initConsivoDebug();
 
-window.addEventListener('beforeunload',()=>{clearInterval(S.poll);stopPeer();stopMicTest();void leaveVoice();});
+window.addEventListener('beforeunload',()=>{realtime?.stop();clearInterval(S.poll);stopPeer();stopMicTest();void leaveVoice();});
 // Adaptador Web Mobile, sem substituir a lógica de mensagens privadas ou canais.
 window.ZeonMobileAdapter=Object.freeze({
  snapshot:()=>({
