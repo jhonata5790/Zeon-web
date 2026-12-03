@@ -358,7 +358,7 @@ async function openPicker(){if(!S.room)return;
   if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Seu navegador não oferece compartilhamento de tela.');
   const dim=shareQual.PROFILES[prefs.shareResolution]||shareQual.PROFILES['720'];const fps=[15,30,60].includes(Number(prefs.shareFps))?Number(prefs.shareFps):30;
   const base=dim.height<=480?1600000:dim.height<=720?2500000:dim.height<=1080?4000000:6000000;
-  await S.room.localParticipant.setScreenShareEnabled(true,{resolution:{width:dim.width,height:dim.height,frameRate:fps},contentHint:'motion'},{degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate:Math.round(base*(fps===60?1.5:fps===15?.7:1)),scaleResolutionDownBy:1}});
+  await S.room.localParticipant.setScreenShareEnabled(true,{resolution:{width:dim.width,height:dim.height,frameRate:fps},contentHint:'motion',audio:true},{degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate:Math.round(base*(fps===60?1.5:fps===15?.7:1)),scaleResolutionDownBy:1}});
   return;
  }
  S.sources=await window.desktop.listCaptureSources();S.source=null;S.sourceKind='screen';
