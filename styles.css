@@ -543,6 +543,15 @@
 @media(max-width:550px) { .consivo-quality-grid {grid-template-columns:1fr;} }
 /* CONSIVO v0.6.1 — fim */
 
+.capture-tab-audio-option {
+  display:flex; align-items:flex-start; gap:10px; margin:14px 0 10px;
+  padding:12px; border:1px solid rgba(160,135,220,.28); border-radius:10px;
+  background:rgba(110,85,165,.12); cursor:pointer;
+}
+.capture-tab-audio-option input { margin-top:3px; accent-color:#9B7BE8; }
+.capture-tab-audio-option span { display:flex; flex-direction:column; gap:4px; }
+.capture-tab-audio-option strong { color:#EEE8FF; font-size:12px; }
+.capture-tab-audio-option small { color:#BDB4D2; font-size:11px; line-height:1.5; }
 /* Seletor web: respeita hidden mesmo quando os componentes têm display próprio. */
 .capture-tabs[hidden], .capture-source-grid[hidden], #captureQualityStatus[hidden],
 #captureRefreshButton[hidden], .capture-web-notice[hidden] { display:none !important; }
