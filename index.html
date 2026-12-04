@@ -127,6 +127,14 @@
         <p class="consivo-help">Selecione a fonte abaixo para limitar resoluções acima do monitor, quando o navegador informar suas dimensões. FPS máximos da captura só podem ser verificados após iniciar.</p>
         <p id="captureQualityStatus" class="consivo-quality-status" role="status"></p>
       </section>
+      <section id="webCaptureNotice" class="capture-web-notice" hidden aria-live="polite">
+        <div class="capture-web-notice-icon" aria-hidden="true">▣</div>
+        <div>
+          <strong>Escolha a fonte na janela do navegador</strong>
+          <p>Por segurança, o navegador não permite que o Zeon liste monitores e janelas antes da sua autorização. Clique em <b>Abrir seletor de tela</b> e escolha Monitor, Janela ou Guia na janela que aparecer.</p>
+          <p class="capture-web-engine">Depois da escolha, o vídeo é enviado pelo Zeon Direct P2P com o perfil de resolução e FPS selecionado.</p>
+        </div>
+      </section>
       <div id="captureSources" class="capture-source-grid" aria-live="polite"><p class="consivo-help">Carregando opções...</p></div>
       <div class="consivo-dialog-actions"><button id="captureStartButton" class="primary-button" type="button" data-action="start-capture" disabled>Iniciar captura selecionada</button></div>
       <div class="consivo-dialog-actions"><button id="captureRefreshButton" type="button" class="consivo-mini-button" data-action="refresh-sources">Atualizar lista</button></div>
