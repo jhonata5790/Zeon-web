@@ -357,9 +357,11 @@ async function openPicker(){if(!S.room)return;
  if(window.desktop?.isWeb){
   if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Seu navegador não oferece compartilhamento de tela.');
   $('.capture-tabs').hidden=true;$('#captureSources').hidden=true;$('#captureQualityStatus').hidden=true;$('#captureRefreshButton').hidden=true;
-  $('#captureStartButton').disabled=false;$('#captureStartButton').textContent='Continuar para escolher a tela';
+  $('#webCaptureNotice').hidden=false;
+  $('#captureStartButton').disabled=false;$('#captureStartButton').textContent='Abrir seletor de tela';
   refreshSettingValues();$('#capturePicker').showModal();return;
  }
+ $('#webCaptureNotice').hidden=true;
  $('.capture-tabs').hidden=false;$('#captureSources').hidden=false;$('#captureQualityStatus').hidden=false;$('#captureRefreshButton').hidden=false;
  $('#captureStartButton').textContent='Iniciar captura selecionada';
  S.sources=await window.desktop.listCaptureSources();S.source=null;S.sourceKind='screen';
