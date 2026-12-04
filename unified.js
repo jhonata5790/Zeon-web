@@ -356,11 +356,12 @@ async function setMedia(kind){const room=S.room;if(!room||S.busy)return;S.busy=t
 async function openPicker(){if(!S.room)return;
  if(window.desktop?.isWeb){
   if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Seu navegador não oferece compartilhamento de tela.');
-  const dim=shareQual.PROFILES[prefs.shareResolution]||shareQual.PROFILES['720'];const fps=[15,30,60].includes(Number(prefs.shareFps))?Number(prefs.shareFps):30;
-  const base=dim.height<=480?1600000:dim.height<=720?2500000:dim.height<=1080?4000000:6000000;
-  await S.room.localParticipant.setScreenShareEnabled(true,{resolution:{width:dim.width,height:dim.height,frameRate:fps},contentHint:'motion',audio:true},{degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate:Math.round(base*(fps===60?1.5:fps===15?.7:1)),scaleResolutionDownBy:1}});
-  return;
+  $('.capture-tabs').hidden=true;$('#captureSources').hidden=true;$('#captureQualityStatus').hidden=true;$('#captureRefreshButton').hidden=true;
+  $('#captureStartButton').disabled=false;$('#captureStartButton').textContent='Continuar para escolher a tela';
+  refreshSettingValues();$('#capturePicker').showModal();return;
  }
+ $('.capture-tabs').hidden=false;$('#captureSources').hidden=false;$('#captureQualityStatus').hidden=false;$('#captureRefreshButton').hidden=false;
+ $('#captureStartButton').textContent='Iniciar captura selecionada';
  S.sources=await window.desktop.listCaptureSources();S.source=null;S.sourceKind='screen';
  refreshSettingValues();renderSources();$('#capturePicker').showModal();}
 function renderSources(){const sources=S.sources.filter(s=>s.type===S.sourceKind);
@@ -370,7 +371,15 @@ function renderSources(){const sources=S.sources.filter(s=>s.type===S.sourceKind
  document.querySelectorAll('.capture-tab').forEach(b=>b.classList.toggle('active',b.dataset.type===S.sourceKind));
  $('#captureQualityStatus').textContent=S.source?`Selecionado: ${S.source.name}`:'Selecione um monitor ou janela.';
 }
-async function startShare(){if(!S.room||!S.source||S.busy)return;const room=S.room;S.busy=true;try{
+async function startShare(){if(!S.room||S.busy)return;
+ if(window.desktop?.isWeb){const room=S.room;S.busy=true;try{
+  const dim=shareQual.PROFILES[prefs.shareResolution]||shareQual.PROFILES['720'];const fps=[15,30,60].includes(Number(prefs.shareFps))?Number(prefs.shareFps):30;
+  const base=dim.height<=480?1600000:dim.height<=720?2500000:dim.height<=1080?4000000:6000000;
+  $('#capturePicker').close();if(S.room!==room)return;
+  await room.localParticipant.setScreenShareEnabled(true,{resolution:{width:dim.width,height:dim.height,frameRate:fps},contentHint:'motion',audio:true},{degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate:Math.round(base*(fps===60?1.5:fps===15?.7:1)),scaleResolutionDownBy:1}});
+ }finally{S.busy=false;continuity?.render();}return;
+ }
+ if(!S.source)return;const room=S.room;S.busy=true;try{
  const allowed=compat.shareResolutionAllowed(S.source,prefs.shareResolution);if(allowed===false)throw Error('A resolução selecionada é maior que a fonte. Reduza a qualidade.');
  const chosen=await window.desktop.chooseCaptureSource(S.source.id);if(!chosen)throw Error('Fonte indisponível.');
  const dim=shareQual.PROFILES[prefs.shareResolution];$('#capturePicker').close();
