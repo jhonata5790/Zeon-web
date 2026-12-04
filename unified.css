@@ -50,3 +50,9 @@
 /* Zeon Direct Share experimental, LiveKit fallback remains. */
 .zeon-transport-toggle{font-size:11px!important;font-weight:750!important;letter-spacing:.02em;min-width:44px;}
 .zeon-transport-on{color:#eee4ff!important;border-color:#ab8bff!important;background:rgba(133,78,229,.35)!important;}
+
+/* Seletor de áudio da transmissão na versão web */
+#webShareAudioSettings[hidden]{display:none!important}
+.web-share-audio-settings h3{margin:0 0 12px;color:#f2edff;font-size:14px}
+.web-share-audio-settings .consivo-setting{display:block}
+.web-share-audio-settings .consivo-help{line-height:1.5}
