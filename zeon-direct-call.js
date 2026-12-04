@@ -43,7 +43,10 @@ class Room{
     if(p.isScreenShareEnabled)return;
     const res=capture?.resolution||{},video={};
     if(res.width)video.width={ideal:res.width};if(res.height)video.height={ideal:res.height};if(res.frameRate)video.frameRate=res.frameRate;
-    const stream=await navigator.mediaDevices.getDisplayMedia({video,audio:!!capture.audio});
+    const displayOptions={video,audio:!!capture.audio};
+    if(capture.systemAudio)displayOptions.systemAudio=capture.systemAudio;
+    if(capture.windowAudio)displayOptions.windowAudio=capture.windowAudio;
+    const stream=await navigator.mediaDevices.getDisplayMedia(displayOptions);
     try{const v=stream.getVideoTracks()[0];if(!v)throw Error('Nenhuma tela foi selecionada.');
       try{v.contentHint=capture.contentHint||'motion';}catch{}
       this.screenEncoding={...encoding,screenShareEncoding:{scaleResolutionDownBy:1,...encoding.screenShareEncoding}};
