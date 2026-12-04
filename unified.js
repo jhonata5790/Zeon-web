@@ -377,8 +377,9 @@ async function startShare(){if(!S.room||S.busy)return;
  if(window.desktop?.isWeb){const room=S.room;S.busy=true;try{
   const dim=shareQual.PROFILES[prefs.shareResolution]||shareQual.PROFILES['720'];const fps=[15,30,60].includes(Number(prefs.shareFps))?Number(prefs.shareFps):30;
   const base=dim.height<=480?1600000:dim.height<=720?2500000:dim.height<=1080?4000000:6000000;
+  const includeTabAudio=!!$('#captureTabAudio')?.checked;
   $('#capturePicker').close();if(S.room!==room)return;
-  await room.localParticipant.setScreenShareEnabled(true,{resolution:{width:dim.width,height:dim.height,frameRate:fps},contentHint:'motion',audio:true},{degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate:Math.round(base*(fps===60?1.5:fps===15?.7:1)),scaleResolutionDownBy:1}});
+  await room.localParticipant.setScreenShareEnabled(true,{resolution:{width:dim.width,height:dim.height,frameRate:fps},contentHint:'motion',audio:includeTabAudio,systemAudio:'exclude',windowAudio:'exclude'},{degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate:Math.round(base*(fps===60?1.5:fps===15?.7:1)),scaleResolutionDownBy:1}});
  }finally{S.busy=false;continuity?.render();}return;
  }
  if(!S.source)return;const room=S.room;S.busy=true;try{
