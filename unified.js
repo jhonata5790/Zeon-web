@@ -327,10 +327,15 @@ async function setMedia(kind){const room=S.room;if(!room||S.busy)return;S.busy=t
 async function openPicker(){if(!S.room)return;
  if(window.desktop?.isWeb){
   if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Seu navegador não oferece compartilhamento de tela.');
-  const options=shareQual.transmissionOptions(prefs);
-  await S.room.localParticipant.setScreenShareEnabled(true,options.capture,options.encoding);
-  return;
+  S.source=null;S.sourceKind='screen';refreshSettingValues();
+  document.querySelector('.capture-tabs').hidden=true;
+  $('#captureSources').innerHTML='<p class="consivo-help">Depois de continuar, o navegador permitirá escolher um monitor, uma janela ou uma guia. A prévia da fonte aparecerá após a seleção.</p>';
+  $('#captureStartButton').disabled=false;$('#captureStartButton').textContent='Escolher fonte e iniciar';
+  $('#captureQualityStatus').textContent=shareQual.requestedLabel(prefs);
+  $('#capturePicker').showModal();return;
  }
+ document.querySelector('.capture-tabs').hidden=false;
+ $('#captureStartButton').textContent='Iniciar captura selecionada';
  S.sources=await window.desktop.listCaptureSources();S.source=null;S.sourceKind='screen';
  refreshSettingValues();renderSources();$('#capturePicker').showModal();}
 function renderSources(){const sources=S.sources.filter(s=>s.type===S.sourceKind);
@@ -340,11 +345,17 @@ function renderSources(){const sources=S.sources.filter(s=>s.type===S.sourceKind
  document.querySelectorAll('.capture-tab').forEach(b=>b.classList.toggle('active',b.dataset.type===S.sourceKind));
  $('#captureQualityStatus').textContent=S.source?`Selecionado: ${S.source.name}`:'Selecione um monitor ou janela.';
 }
-async function startShare(){if(!S.room||!S.source)return;
+async function startShare(){if(!S.room)return;
+ const options=shareQual.transmissionOptions(prefs);
+ if(window.desktop?.isWeb){
+  options.capture.audio=true;
+  await S.room.localParticipant.setScreenShareEnabled(true,options.capture,options.encoding);
+  $('#capturePicker').close();return;
+ }
+ if(!S.source)return;
  const allowed=compat.shareResolutionAllowed(S.source,prefs.shareResolution);if(allowed===false)throw Error('A resolução selecionada é maior que a fonte. Reduza a qualidade.');
  const chosen=await window.desktop.chooseCaptureSource(S.source.id);if(!chosen)throw Error('Fonte indisponível.');
  $('#capturePicker').close();
- const options=shareQual.transmissionOptions(prefs);
  await S.room.localParticipant.setScreenShareEnabled(true,options.capture,options.encoding);
 }
 let modalKind=null;
