@@ -543,6 +543,23 @@
 @media(max-width:550px) { .consivo-quality-grid {grid-template-columns:1fr;} }
 /* CONSIVO v0.6.1 — fim */
 
+/* Seletor web: respeita hidden mesmo quando os componentes têm display próprio. */
+.capture-tabs[hidden], .capture-source-grid[hidden], #captureQualityStatus[hidden],
+#captureRefreshButton[hidden], .capture-web-notice[hidden] { display:none !important; }
+.capture-web-notice {
+  display:flex; align-items:flex-start; gap:14px; padding:18px;
+  border:1px solid #514477; border-radius:13px;
+  background:linear-gradient(135deg,rgba(104,75,165,.22),rgba(38,35,58,.96));
+  color:#F2EDFF;
+}
+.capture-web-notice-icon {
+  display:grid; place-items:center; flex:0 0 38px; height:38px;
+  border-radius:11px; background:#3A2D5B; color:#C6B4FF; font-size:20px;
+}
+.capture-web-notice strong { display:block; font-size:14px; margin:1px 0 7px; }
+.capture-web-notice p { margin:0; color:#C5BEDA; font-size:12px; line-height:1.65; }
+.capture-web-notice .capture-web-engine { margin-top:9px; color:#AFA1D9; font-size:11px; }
+
 
 /* CONSIVO v0.6.2 — qualidade e apresentação da câmera */
 .consivo-camera-section { border-color:#494068; }
