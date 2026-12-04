@@ -17,10 +17,10 @@ const iconPaths={
 };
 const icon=name=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||''}</svg>`;
 const PREFKEY='consivo-v06-preferences';
-const defaults={microphoneId:'',cameraId:'',speakerId:'',volume:75,sidebarOpen:true,cameraResolution:'720',cameraFps:30,cameraMirror:true,cameraFit:'cover',shareResolution:'1080',shareFps:30};
+const defaults={microphoneId:'',cameraId:'',speakerId:'',volume:75,sidebarOpen:true,cameraResolution:'720',cameraFps:30,cameraMirror:true,cameraFit:'cover',shareResolution:'1080',shareFps:30,shareAudioMode:'tab'};
 let prefs={...defaults};try{prefs={...prefs,...JSON.parse(localStorage.getItem(PREFKEY)||'{}')};}catch{}
 const compat=window.ConsivoMediaCompat,qual=window.ConsivoCameraQuality,shareQual=window.ConsivoShareQuality;
-Object.assign(prefs,qual?.normalize(prefs)||{},shareQual?.normalizeShareSettings(prefs)||{});
+Object.assign(prefs,qual?.normalize(prefs)||{},shareQual?.normalizeShareSettings(prefs)||{});if(!['tab','system','none'].includes(prefs.shareAudioMode))prefs.shareAudioMode='tab';
 const savePrefs=()=>localStorage.setItem(PREFKEY,JSON.stringify(prefs));
 const S={status:null,groups:[],group:null,channels:[],channel:null,role:null,room:null,joinedVoice:null,connecting:false,busy:false,sidebarOpen:prefs.sidebarOpen!==false && (!window.desktop?.isWeb || window.innerWidth>740),chatOpen:false,focus:false,poll:null,refreshing:false,modalAction:null,source:null,sources:[],sourceKind:'screen',cameraModes:null};
 const LK=()=>window.ZeonDirectCall;
@@ -356,11 +356,12 @@ async function setMedia(kind){const room=S.room;if(!room||S.busy)return;S.busy=t
 async function openPicker(){if(!S.room)return;
  if(window.desktop?.isWeb){
   if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Seu navegador não oferece compartilhamento de tela.');
-  const dim=shareQual.PROFILES[prefs.shareResolution]||shareQual.PROFILES['720'];const fps=[15,30,60].includes(Number(prefs.shareFps))?Number(prefs.shareFps):30;
-  const base=dim.height<=480?1600000:dim.height<=720?2500000:dim.height<=1080?4000000:6000000;
-  await S.room.localParticipant.setScreenShareEnabled(true,{resolution:{width:dim.width,height:dim.height,frameRate:fps},contentHint:'motion',audio:true},{degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate:Math.round(base*(fps===60?1.5:fps===15?.7:1)),scaleResolutionDownBy:1}});
-  return;
+  $('#webShareAudioSettings').hidden=false;$('.capture-tabs').hidden=true;$('#captureSources').hidden=true;$('#captureQualityStatus').hidden=true;$('#captureRefreshButton').hidden=true;
+  $('#captureStartButton').disabled=false;$('#captureStartButton').textContent='Continuar para escolher a tela';
+  $('#shareAudioMode').value=prefs.shareAudioMode;updateWebShareAudioHelp();refreshSettingValues();$('#capturePicker').showModal();return;
  }
+ $('#webShareAudioSettings').hidden=true;$('.capture-tabs').hidden=false;$('#captureSources').hidden=false;$('#captureQualityStatus').hidden=false;$('#captureRefreshButton').hidden=false;
+ $('#captureStartButton').textContent='Iniciar captura selecionada';
  S.sources=await window.desktop.listCaptureSources();S.source=null;S.sourceKind='screen';
  refreshSettingValues();renderSources();$('#capturePicker').showModal();}
 function renderSources(){const sources=S.sources.filter(s=>s.type===S.sourceKind);
@@ -370,7 +371,16 @@ function renderSources(){const sources=S.sources.filter(s=>s.type===S.sourceKind
  document.querySelectorAll('.capture-tab').forEach(b=>b.classList.toggle('active',b.dataset.type===S.sourceKind));
  $('#captureQualityStatus').textContent=S.source?`Selecionado: ${S.source.name}`:'Selecione um monitor ou janela.';
 }
-async function startShare(){if(!S.room||!S.source||S.busy)return;const room=S.room;S.busy=true;try{
+function updateWebShareAudioHelp(){const messages={tab:'No seletor do navegador, escolha uma guia do navegador e marque a opção para compartilhar o áudio da guia. O áudio do sistema será excluído.',system:'O navegador tentará oferecer o áudio do sistema. A disponibilidade e a caixa de seleção dependem do navegador e da fonte escolhida.',none:'A transmissão será enviada sem nenhuma faixa de áudio.'};$('#webShareAudioHelp').textContent=messages[$('#shareAudioMode').value]||messages.tab;}
+async function startShare(){if(!S.room||S.busy)return;if(window.desktop?.isWeb){const room=S.room;S.busy=true;try{
+ const mode=$('#shareAudioMode').value;prefs.shareAudioMode=['tab','system','none'].includes(mode)?mode:'tab';savePrefs();
+ const dim=shareQual.PROFILES[prefs.shareResolution]||shareQual.PROFILES['720'];const fps=[15,30,60].includes(Number(prefs.shareFps))?Number(prefs.shareFps):30;
+ const base=dim.height<=480?1600000:dim.height<=720?2500000:dim.height<=1080?4000000:6000000;
+ const capture={resolution:{width:dim.width,height:dim.height,frameRate:fps},contentHint:'motion',audio:mode!=='none',systemAudio:mode==='system'?'include':'exclude',windowAudio:mode==='system'?'system':'exclude'};
+ $('#capturePicker').close();if(S.room!==room)return;
+ await room.localParticipant.setScreenShareEnabled(true,capture,{degradationPreference:'maintain-framerate',screenShareEncoding:{maxFramerate:fps,maxBitrate:Math.round(base*(fps===60?1.5:fps===15?.7:1)),scaleResolutionDownBy:1}});
+ }finally{S.busy=false;continuity?.render();}return;}
+ if(!S.source)return;const room=S.room;S.busy=true;try{
  const allowed=compat.shareResolutionAllowed(S.source,prefs.shareResolution);if(allowed===false)throw Error('A resolução selecionada é maior que a fonte. Reduza a qualidade.');
  const chosen=await window.desktop.chooseCaptureSource(S.source.id);if(!chosen)throw Error('Fonte indisponível.');
  const dim=shareQual.PROFILES[prefs.shareResolution];$('#capturePicker').close();
@@ -567,6 +577,7 @@ document.addEventListener('submit',e=>{if(!['textForm','callChatForm'].includes(
  const value=input.value;input.value='';void task(async()=>{await sendMessage(id,value);});});
 document.addEventListener('change',e=>{const key={micSelect:'microphoneId',cameraSelect:'cameraId',speakerSelect:'speakerId'}[e.target.id];
  if(key){prefs[key]=e.target.value;if(key==='speakerId')for(const audio of $('#remoteAudio').querySelectorAll('audio'))audio.setSinkId?.(prefs.speakerId||'default').catch?.(()=>{});if(key==='cameraId'){S.cameraModes=null;$('#cameraCompatibilityStatus').textContent='Faça nova verificação para esta câmera.';}savePrefs();return;}
+ if(e.target.id==='shareAudioMode'){prefs.shareAudioMode=e.target.value;savePrefs();updateWebShareAudioHelp();return;}
  if(['cameraResolution','cameraFps','cameraFit','shareResolution','shareFps','captureResolution','captureFps'].includes(e.target.id)){
  const map={captureResolution:'shareResolution',captureFps:'shareFps'},id=map[e.target.id]||e.target.id;
  prefs[id]=id.endsWith('Fps')?Number(e.target.value):e.target.value;savePrefs();if(id==='cameraResolution')updateCameraFPS();refreshSettingValues();}
