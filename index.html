@@ -127,9 +127,21 @@
         <p class="consivo-help">Selecione a fonte abaixo para limitar resoluções acima do monitor, quando o navegador informar suas dimensões. FPS máximos da captura só podem ser verificados após iniciar.</p>
         <p id="captureQualityStatus" class="consivo-quality-status" role="status"></p>
       </section>
+      <section id="webShareAudioSettings" class="consivo-quality-section web-share-audio-settings" aria-labelledby="webShareAudioTitle" hidden>
+        <h3 id="webShareAudioTitle">Áudio da transmissão</h3>
+        <label class="consivo-setting" for="shareAudioMode">Fonte do áudio
+          <select id="shareAudioMode">
+            <option value="tab">Somente guia do navegador</option>
+            <option value="system">Áudio do sistema</option>
+            <option value="none">Sem áudio</option>
+          </select>
+        </label>
+        <p id="webShareAudioHelp" class="consivo-help" role="status">Escolha como o áudio será capturado.</p>
+        <p class="consivo-help">O navegador controla a seleção final. Algumas opções podem não aparecer em todos os navegadores ou sistemas.</p>
+      </section>
       <div id="captureSources" class="capture-source-grid" aria-live="polite"><p class="consivo-help">Carregando opções...</p></div>
       <div class="consivo-dialog-actions"><button id="captureStartButton" class="primary-button" type="button" data-action="start-capture" disabled>Iniciar captura selecionada</button></div>
-      <div class="consivo-dialog-actions"><button type="button" class="consivo-mini-button" data-action="refresh-sources">Atualizar lista</button></div>
+      <div class="consivo-dialog-actions"><button id="captureRefreshButton" type="button" class="consivo-mini-button" data-action="refresh-sources">Atualizar lista</button></div>
     </div>
   </dialog>
   <dialog class="consivo-dialog" id="devicesDialog" aria-labelledby="devicesTitle">
