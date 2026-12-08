@@ -707,3 +707,6 @@
   z-index:5!important;
   max-width:calc(100% - 32px)!important;
 }
+
+/* Keep reception diagnostics running, but hide the overlay for viewers. */
+.broadcast-label:has(#zeonReceptionHealth){display:none!important;}
